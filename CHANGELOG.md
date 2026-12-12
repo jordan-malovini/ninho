@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2] - em desenvolvimento
+
+### Fase 1: achar e mostrar os módulos
+- O Ninho procura os módulos no Wi-Fi da casa (mDNS: sabia, sabialite, bemtevi, joaodebarro) a cada 5 min,
+  guarda a lista na placa e lê o `/api/estado` de cada um, um por vez, numa tarefa separada.
+- Até 10 módulos de cada tipo (`lib/Central/src/Rede.h`, com testes).
+- Painel novo: faixa de avisos (sem resposta, solo seco, bateria fraca, Drive com erro, senha de fábrica,
+  falta de energia no Sabiá), resumo e um cartão por módulo, com link para a página dele.
+- Guias Solo, Clima e Rega somem quando não há módulo daquele tipo.
+- Ajustes › Módulos: procurar agora, adicionar pelo endereço, renomear e esquecer.
+- Base comum: `prepararEstado(fn)` e `[data-solto]` na página.
+
 ## [0.1] - em desenvolvimento
 
 ### Adicionado
