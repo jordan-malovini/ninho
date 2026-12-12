@@ -469,6 +469,90 @@ bool transmitir(uint32_t dia, const String& conteudo) {
   return true;
 }
 
+// ------------------------------------------------------------- mapa do sítio
+// /mapa.json: {"pontos": {"joaodebarro": [x%, y%], ...}}; /mapa.jpg: a foto de fundo (opcional).
+
+constexpr size_t MAPA_JSON_MAX = 4096;
+const char* const ARQUIVO_MAPA = "/mapa.json";
+const char* const FOTO_MAPA = "/mapa.jpg";
+const char* const FOTO_TEMPORARIA = "/mapa.tmp";
+File fotoRecebendo;
+bool fotoGrande = false;
+
+size_t fotoMaxima() { return noCartao ? 400000 : 70000; }
+
+void tratarMapaGet() {
+  File f = temArquivos ? arquivos->open(ARQUIVO_MAPA, FILE_READ) : File();
+  String corpo = "{}";
+  if (f && f.size() <= MAPA_JSON_MAX) corpo = f.readString();
+  if (f) f.close();
+  JsonDocument doc;
+  if (deserializeJson(doc, corpo)) doc.to<JsonObject>();
+  doc["foto"] = temArquivos && arquivos->exists(FOTO_MAPA);
+  doc["foto_max"] = fotoMaxima();
+  comum::responderJson(200, doc);
+}
+
+void tratarMapaPost() {
+  if (!comum::autorizado()) return;
+  JsonDocument doc;
+  if (!comum::lerCorpo(doc)) return;
+  if (!temArquivos) return comum::erro(500, "sem memória para guardar");
+  JsonDocument limpo;
+  JsonObject pontos = limpo["pontos"].to<JsonObject>();
+  for (JsonPairConst p : doc["pontos"].as<JsonObjectConst>()) {
+    if (pontos.size() >= 60) break;
+    const float x = p.value()[0] | -1.0f, y = p.value()[1] | -1.0f;
+    if (x < 0 || x > 100 || y < 0 || y > 100 || strlen(p.key().c_str()) > 39) continue;
+    JsonArray a = pontos[p.key().c_str()].to<JsonArray>();
+    a.add(roundf(x * 10) / 10);
+    a.add(roundf(y * 10) / 10);
+  }
+  File f = arquivos->open(ARQUIVO_MAPA, FILE_WRITE);
+  if (!f) return comum::erro(500, "não gravou");
+  serializeJson(limpo, f);
+  f.close();
+  comum::responderOk();
+}
+
+void tratarFotoGet() {
+  File f = temArquivos ? arquivos->open(FOTO_MAPA, FILE_READ) : File();
+  if (!f) return comum::erro(404, "sem foto");
+  comum::servidor().sendHeader("Cache-Control", "max-age=86400");
+  comum::servidor().streamFile(f, "image/jpeg");
+  f.close();
+}
+
+// A foto chega num arquivo temporário; só vira a foto do mapa depois de conferir a senha.
+void receberFoto() {
+  HTTPUpload& u = comum::servidor().upload();
+  if (!temArquivos) return;
+  if (u.status == UPLOAD_FILE_START) {
+    fotoGrande = false;
+    fotoRecebendo = arquivos->open(FOTO_TEMPORARIA, FILE_WRITE);
+  } else if (u.status == UPLOAD_FILE_WRITE && fotoRecebendo) {
+    if (fotoRecebendo.size() + u.currentSize > fotoMaxima()) fotoGrande = true;
+    else fotoRecebendo.write(u.buf, u.currentSize);
+  } else if ((u.status == UPLOAD_FILE_END || u.status == UPLOAD_FILE_ABORTED) && fotoRecebendo) {
+    fotoRecebendo.close();
+  }
+}
+
+void terminarFoto() {
+  if (!comum::autorizado()) {
+    if (temArquivos) arquivos->remove(FOTO_TEMPORARIA);
+    return;
+  }
+  if (!temArquivos) return comum::erro(500, "sem memória para guardar");
+  if (fotoGrande) {
+    arquivos->remove(FOTO_TEMPORARIA);
+    return comum::erro(400, "a foto é grande demais");
+  }
+  arquivos->remove(FOTO_MAPA);
+  if (!arquivos->rename(FOTO_TEMPORARIA, FOTO_MAPA)) return comum::erro(500, "não gravou a foto");
+  comum::responderOk();
+}
+
 }  // namespace
 
 void registrarEvento(const char* modulo, const char* texto) {
@@ -580,6 +664,10 @@ void registroRotas(WebServer& s) {
   s.on("/api/eventos", HTTP_GET, tratarEventos);
   s.on("/api/relatorio", HTTP_GET, tratarRelatorio);
   s.on("/historico.csv", HTTP_GET, tratarCsv);
+  s.on("/api/mapa", HTTP_GET, tratarMapaGet);
+  s.on("/api/mapa", HTTP_POST, tratarMapaPost);
+  s.on("/mapa.jpg", HTTP_GET, tratarFotoGet);
+  s.on("/api/mapa/foto", HTTP_POST, terminarFoto, receberFoto);
 }
 
 const char* registroEnviarNuvem() {

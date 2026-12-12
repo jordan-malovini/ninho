@@ -8,4 +8,18 @@
         <div class="cartao numero"><span class="suave pequeno">Módulos</span><div class="valor" id="resumoModulos">–</div><p class="suave pequeno detalhe" id="resumoModulosDetalhe"></p></div>
       </section>
       <div class="cartoes-modulos" id="cartoesModulos"></div>
+      <div class="cartao" id="mapaCartao">
+        <div class="linha" style="margin-bottom:10px"><h3 class="titulo-secao">Mapa do sítio</h3>
+          <button type="button" class="btn contorno" id="btnArrumarMapa" style="width:auto">Arrumar o mapa</button></div>
+        <div class="mapa" id="mapa"><div class="mapa-vazio" id="mapaVazio">Ponha uma foto do sítio (um print do mapa do celular serve) e arraste cada módulo para o lugar dele.</div></div>
+        <div class="oculto" id="mapaEdicao" style="margin-top:10px">
+          <p class="suave pequeno" id="mapaFora"></p>
+          <div class="downloads">
+            <label class="btn contorno">Trocar a foto<input type="file" id="arqMapa" accept="image/*" hidden></label>
+            <button type="button" class="btn" id="btnSalvarMapa">Salvar o mapa</button>
+            <button type="button" class="btn contorno" id="btnCancelarMapa">Cancelar</button>
+          </div>
+          <p class="ajuda">Arraste os pontos. Os módulos que ainda não estão no mapa ficam no canto de cima, à esquerda.</p>
+        </div>
+      </div>
     </section>

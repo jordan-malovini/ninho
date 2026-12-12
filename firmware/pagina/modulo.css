@@ -35,3 +35,26 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
   body.imprimindo-relatorio .cartao{box-shadow:none}
 }
 .seletor{border:1px solid var(--trilho);border-radius:10px;padding:6px 10px;background:var(--cartao);font:inherit;font-size:13px;color:inherit}
+/* Gráficos: escolha das séries */
+.escolha-series{display:flex;flex-direction:column;gap:8px}
+.linha-series{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.linha-series>span:first-child{min-width:120px}
+.linha-series>span:last-child{display:flex;flex-wrap:wrap;gap:6px}
+.chip-serie{border:1px solid var(--borda);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+.chip-serie.ativo{background:var(--chip);border-color:var(--chip);color:var(--destaque-escuro);font-weight:600}
+.periodos button{min-width:0}
+/* Mapa do sítio */
+.mapa{position:relative;width:100%;aspect-ratio:16/10;border-radius:12px;overflow:hidden;touch-action:none;
+  background-color:#EEF2EA;background-image:linear-gradient(var(--trilho) 1px,transparent 1px),linear-gradient(90deg,var(--trilho) 1px,transparent 1px);background-size:40px 40px}
+.mapa.com-foto{background-color:#ddd;background-size:100% 100%;background-repeat:no-repeat}
+.mapa-vazio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--suave);font-size:14px}
+.ponto-mapa{position:absolute;transform:translate(-9px,-9px);display:flex;align-items:center;gap:6px;pointer-events:auto}
+.ponto-mapa i{width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);background:var(--destaque);flex:none}
+.ponto-mapa span{background:rgba(255,255,255,.92);border-radius:8px;padding:2px 8px;font-size:12px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.ponto-mapa.encharcado i{background:var(--agua)}
+.ponto-mapa.atencao i{background:var(--calor)}
+.ponto-mapa.critico i{background:var(--erro)}
+.ponto-mapa.regando i{background:var(--agua)}
+.ponto-mapa.fora i{background:#9A9A9A}
+.ponto-mapa.arrastavel{cursor:grab}
+.ponto-mapa.arrastavel i{outline:2px dashed var(--destaque);outline-offset:2px}
