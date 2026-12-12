@@ -23,6 +23,15 @@
   (`lib/Central/src/Hora.h`, com testes); botão "Passar a hora para todos".
 - `montar_pagina.py` aceita `"scripts"` extras no `modulo.json`.
 
+### Fase 3: rega pelo Ninho
+- Guia Rega nova: um cartão por controlador (todos os Sabiás e Sabiás Lite do Wi-Fi), com os nomes dos
+  setores lidos do próprio Sabiá, situação (regando, fila, falta de energia, pausa por chuva), saldo do solo.
+- Comandos pelo Ninho na API que o Sabiá já tem: ligar e parar setor, pular, rodar programa A/B/C,
+  pausa por chuva, retomar ou não depois de falta de energia, parar tudo.
+- Sabiá Lite só no rádio: ordens curtas (`Ordem` na mensagem de 16 bytes, com para quem, pedido e prazo),
+  enviadas 3 vezes por ESP-NOW em `POST /api/rega/radio`. Quem recebe faz uma vez só e descarta depois do
+  prazo (`ordemValeParaMim`, com testes). O Sabiá Lite ainda precisa ganhar o lado que recebe.
+
 ## [0.1] - em desenvolvimento
 
 ### Adicionado

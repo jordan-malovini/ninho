@@ -27,14 +27,19 @@ function climaDoSabia(c, agora) {
     vento_ms: c.ventoMs, rajada_ms: c.rajadaMs, tempo: agora};
 }
 
+// Nome e ligado/desligado dos setores de cada Sabiá (lidos do /api/config dele pela guia Rega)
+const setoresDoSabia = {};
+
 // Rega do Sabiá / Sabiá Lite no formato da guia Rega
-function regaDoSabia(s, nomes) {
+function regaDoSabia(s, cfg) {
   const atual = s.atual;
   const fila = (s.fila || []).map(f => f.setor);
-  const setores = (s.setores || []).map((x, k) => ({n: k + 1, nome: (nomes && nomes[k]) || "Setor " + (k + 1),
+  const setores = (s.setores || []).map((x, k) => ({n: k + 1, nome: (cfg && cfg[k] && cfg[k].nome) || "Setor " + (k + 1), ativo: !(cfg && cfg[k] && cfg[k].ativo === false),
+    duracao_min: cfg && cfg[k] ? cfg[k].duracaoMin : null,
     ligado: !!atual && atual.setor === k + 1, restante_s: atual && atual.setor === k + 1 ? atual.restanteS : 0, saldo_pct: x.saldoPct, proxima: x.proxima}));
   const p = s.proximaRega;
-  return {bomba: !!(atual && atual.bomba), fila, setores, proxima: p ? p.quando + ", " + p.hora : "", pausa_chuva_dias: s.pausaChuvaDias || 0};
+  return {bomba: !!(atual && atual.bomba), fila, setores, proxima: p ? p.quando + ", " + p.hora : "", pausa_chuva_dias: s.pausaChuvaDias || 0,
+    retomada: s.retomada || null, fase: atual ? atual.fase : "", adiando_chuva: !!s.adiandoPorChuva};
 }
 
 function soloDoJoao(m, j) {
@@ -115,7 +120,8 @@ prepararEstado(e => {
   const sabiaClima = todos.find(m => m.tipo === "sabia" && m.e && m.e.clima);
   if (btv) e.clima = btv.e.clima;
   else if (!e.clima && sabiaClima) e.clima = climaDoSabia(sabiaClima.e.clima, e.agora);
-  e.regas = todos.filter(m => (m.tipo === "sabia" || m.tipo === "sabialite") && m.e && m.e.setores).map(m => Object.assign({modulo: m}, regaDoSabia(m.e, m.nomesSetores)));
+  e.regaRadio = e.rega && e.rega.via === "radio" ? e.rega : null;
+  e.regas = todos.filter(m => (m.tipo === "sabia" || m.tipo === "sabialite") && m.e && m.e.setores).map(m => Object.assign({modulo: m}, regaDoSabia(m.e, setoresDoSabia[m.i])));
   if (!e.rega && e.regas.length) e.rega = e.regas[0];
 
   e.avisos = todos.flatMap(avisosDoModulo);
