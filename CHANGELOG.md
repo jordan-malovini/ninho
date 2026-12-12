@@ -45,6 +45,15 @@
   planilhas dos módulos** (`?conferir=1`): linhas por dia de cada pasta nos últimos 14 dias, ao lado do que o
   Ninho registrou. Cartão "Conferência com o Drive" no Histórico. Instalação em `docs/drive.md`.
 
+### Fase 5: gráfico geral e mapa do sítio
+- Guia Gráficos: qualquer série de qualquer módulo (umidade do solo, temperatura, chuva, vento, bateria,
+  setor regando...), Dia, Semana, Mês, Ano ou Tudo, com ‹ ›. Um quadro por unidade, uma cor por série, e o
+  valor de todas no mesmo instante ao passar o dedo (`pagina/grafico-geral.js`).
+- Painel do Drive (`tools/painel-drive`): os mesmos gráficos, lidos das planilhas do Ninho, por um link
+  ("Somente eu"). `Painel.html` é gerado do mesmo `grafico-geral.js` por `gerar.py`.
+- Mapa do sítio no Painel: foto de fundo (diminuída no celular antes de ir para a placa; guardada no
+  cartão ou na memória) e um ponto por módulo na cor do estado, arrastado para o lugar dele.
+
 ## [0.1] - em desenvolvimento
 
 ### Adicionado

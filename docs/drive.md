@@ -33,3 +33,7 @@ Em **Ajustes → Nuvem**, cole o endereço, ligue "Enviar ao Google Drive" e sal
 Na guia **Histórico** do Ninho, o cartão "Conferência com o Drive" mostra os últimos 14 dias. Para cada pasta de módulo, aparece quantas linhas chegaram por dia, e ao lado quais módulos o Ninho registrou. Um dia com 0 numa pasta indica que aquele caminho falhou. Por exemplo, o módulo ficou sem Wi-Fi e ainda não mandou; quando voltar, ele manda os dias que faltam.
 
 A mesma tabela fica na aba "Conferência" da planilha do mês. Também dá para rodar a função `conferir` direto no editor do script.
+
+## Painel na web
+
+Para ver os gráficos de todos os módulos longe de casa, instale também o painel do Drive: [`tools/painel-drive`](../tools/painel-drive/README.md). Ele usa o mesmo gráfico da guia Gráficos do Ninho e fica em "Somente eu".

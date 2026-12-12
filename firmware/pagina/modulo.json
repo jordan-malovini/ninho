@@ -26,6 +26,10 @@
       "titulo": "Rega"
     },
     {
+      "id": "graficos",
+      "titulo": "Gráficos"
+    },
+    {
       "id": "historico",
       "titulo": "Histórico"
     }
@@ -41,6 +45,7 @@
   ],
   "padrao": {},
   "scripts": [
+    "grafico-geral.js",
     "ajustes-modulos.js"
   ]
 }

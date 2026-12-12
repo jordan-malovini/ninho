@@ -109,7 +109,7 @@ prepararEstado(e => {
       visto_ha: r.visto_ha, nome: r.nome || (x && x.nome) || (TIPOS_MODULO[t] ? TIPOS_MODULO[t].nome : r.host) + (quantos[t] > 1 ? " " + quantos[t] : ""), e: x});
   }
   for (const r of e.modulos || []) {
-    todos.push({chave: "r" + r.id, id: r.id, via: "radio", tipo: TIPO_DO_RADIO[r.tipo] || "outro", nome: r.nome, no_ar: !!r.no_ar,
+    todos.push({chave: "r" + r.id, id: r.id, via: "radio", host: "radio-" + r.tipo + "-" + r.id, tipo: TIPO_DO_RADIO[r.tipo] || "outro", nome: r.nome, no_ar: !!r.no_ar,
       visto_ha: r.visto ? Math.max(0, e.agora - r.visto) : null, e: null});
   }
   e.todos = todos;
