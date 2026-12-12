@@ -133,7 +133,7 @@ prepararEstado(e => {
 
 // Modo demonstração: dois João-de-Barro, um Bem-te-vi e um Sabiá no Wi-Fi
 registrarGuia("ninho", {
-  demo: agora => ({solo: [], clima: null, rega: null, modulos: [], rede: [
+  demo: agora => ({solo: [], clima: null, rega: null, modulos: [], lora: {ligado: true, recebidas: 128, enviadas: 3, rssi: -97, snr: 6.5}, rede: [
     {i: 0, tipo: "joaodebarro", host: "joaodebarro", nome: "Café gotejo", senha: true, ip: "192.168.0.41", no_ar: true, visto_ha: 40, visto: agora - 40,
       estado: {nome: "Café gotejo", leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}, nuvem: {ligada: true, ultimo: agora - 3000}}},
     {i: 1, tipo: "joaodebarro", host: "joaodebarro-2", nome: "Café alto", ip: "192.168.0.42", no_ar: true, visto_ha: 70, visto: agora - 70,
@@ -154,6 +154,9 @@ registrarGuia("ninho", {
    Ajustes › Módulos: procurar, adicionar pelo endereço, renomear, esquecer
    --------------------------------------------------------------------- */
 function desenharListaModulos() {
+  const l = app.estado && app.estado.lora;
+  definir("loraStatus", !l ? "–" : !l.ligado ? "não encontrado (o Ninho segue com Wi-Fi e ESP-NOW)" :
+    "ouvindo · " + (l.recebidas || 0) + " recebidas" + (l.rssi != null ? " · sinal " + Math.round(l.rssi) + " dBm" : ""));
   const lista = $("listaModulosAjustes");
   if (!lista || lista.contains(document.activeElement)) return;  // não apaga o que a pessoa digita
   const ms = ((app.estado && app.estado.todos) || []).filter(m => m.via === "wifi");

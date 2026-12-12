@@ -13,6 +13,8 @@
 #include "Central.h"
 #include "modulos.h"
 #include "registro.h"
+#include "lora.h"
+#include "atualizacao.h"
 #include "pinos.h"
 
 static ninho::Central central;
@@ -40,6 +42,8 @@ static const char* nomeBateria(uint16_t mV) { return mV >= 3800 ? "boa" : mV >= 
 static void preencherEstado(JsonObject e) {
   ninho::modulosEstado(e);
   ninho::registroEstado(e);
+  ninho::loraEstado(e);
+  ninho::atualizacaoEstado(e);
   const uint32_t agora = comum::agora();
   JsonArray modulos = e["modulos"].to<JsonArray>();
   JsonArray solo = e["solo"].to<JsonArray>();
@@ -122,6 +126,7 @@ static bool enviarOrdem(const comum::DadosOrdem& d) {
     ok |= esp_now_send(TODOS_MAC, m, sizeof(m)) == ESP_OK;
     delay(30);
   }
+  ok |= ninho::loraEnviar(m, sizeof(m));  // e pelo LoRa, para quem está longe
   return ok;
 }
 
@@ -166,6 +171,7 @@ static void rotaRegaRadio() {
 static void rotas(WebServer& s) {
   ninho::modulosRotas(s);
   ninho::registroRotas(s);
+  ninho::atualizacaoRotas(s);
   s.on("/api/rega/radio", HTTP_POST, rotaRegaRadio);
 }
 
@@ -174,7 +180,7 @@ void setup() {
   delay(200);
   Serial.println("\n[ninho] iniciando");
   comum::Ganchos g;
-  g.versao = "0.4";
+  g.versao = "0.5";
   g.estado = preencherEstado;
   g.rotas = rotas;
   g.historico = ninho::registroHistorico;
@@ -193,11 +199,15 @@ void setup() {
   } else {
     Serial.println("[ninho] ESP-NOW nao iniciou");
   }
+  ninho::loraIniciar();
 }
 
 void loop() {
   comum::atender();
   ninho::registroTick();
+  ninho::loraAtender([](const uint8_t* m, size_t n) {
+    if (central.receber(m, n, comum::agora()) == ninho::Recebida::Nova) Serial.println("[ninho] mensagem LoRa recebida");
+  });
   while (filaSai != filaEntra) {
     const auto r = central.receber(filaRadio[filaSai], comum::TAMANHO_MENSAGEM, comum::agora());
     filaSai = (filaSai + 1) % FILA_RADIO;
