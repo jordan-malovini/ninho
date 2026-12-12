@@ -1,33 +1,42 @@
-/* Painel do Ninho: um número por área e a lista de módulos que o Ninho ouve.
-   /api/estado traz "modulos": [{id, tipo, nome, no_ar, visto}] além de solo, clima e rega. */
+/* Painel do Ninho: faixa de avisos, um número por área e um cartão por módulo.
+   Usa e.todos, e.avisos, e.solo, e.clima e e.rega montados em modulo.js (prepararEstado). */
 (() => {
-  const TIPOS = {solo: "João-de-Barro", clima: "Bem-te-vi", rega: "Sabiá Lite"};
   const PIOR = ["critico", "atencao", "encharcado", "ideal"];
-  const NOMES = {encharcado: "Encharcado", ideal: "Ideal", atencao: "Atenção", critico: "Crítico"};
+  const ORDEM = ["sabia", "sabialite", "bemtevi", "joaodebarro", "outro"];
   registrarGuia("painel", {
     estado(e) {
+      const avisos = e.avisos || [];
+      $("painelAvisos").classList.toggle("oculto", !avisos.length);
+      $("painelAvisos").innerHTML = avisos.map(a => `<div class="aviso ${a.nivel === "erro" ? "erro" : ""}">${texto(a.texto)}</div>`).join("");
+
       const solo = e.solo || [];
       const pior = PIOR.find(p => solo.some(s => s.estado === p));
-      definir("resumoSolo", pior ? NOMES[pior] : "–");
+      definir("resumoSolo", pior ? ESTADO_SOLO[pior] : "–");
       definir("resumoSoloDetalhe", solo.length ? solo.length + (solo.length > 1 ? " sensores" : " sensor") : "nenhum sensor");
       const c = e.clima;
       definir("resumoClima", c && c.temperatura != null ? num(c.temperatura, 1) + " <span>°C</span>" : "–", true);
       definir("resumoClimaDetalhe", c ? (c.chuva_hoje_mm != null ? num(c.chuva_hoje_mm, 1) + " mm hoje" : "") : "sem estação");
-      const r = e.rega;
-      const ligado = r && r.setores.find(s => s.ligado);
-      definir("resumoRega", !r ? "–" : ligado ? "Setor " + ligado.n : "Parada");
-      definir("resumoRegaDetalhe", !r ? "sem controlador" : r.proxima ? "próxima: " + r.proxima : "");
-      const ms = e.modulos || [];
+      const regas = e.regas && e.regas.length ? e.regas : e.rega ? [e.rega] : [];
+      const regando = regas.map(r => r.setores.find(s => s.ligado)).filter(Boolean);
+      definir("resumoRega", !regas.length ? "–" : regando.length ? "Setor " + regando.map(s => s.n).join(", ") : "Parada");
+      definir("resumoRegaDetalhe", !regas.length ? "sem controlador" : regas[0].proxima ? "próxima: " + regas[0].proxima : "");
+      const ms = e.todos || [];
       definir("resumoModulos", ms.filter(m => m.no_ar).length + " <span>de " + ms.length + " no ar</span>", true);
-      definir("resumoModulosDetalhe", "");
-      $("listaModulos").innerHTML = ms.length ? ms.map(m => `<div class="item"><span><b>${texto(m.nome)}</b> <span class="suave pequeno">${TIPOS[m.tipo] || m.tipo}</span></span>` +
-        `<span class="${m.no_ar ? "" : "suave"}">${m.no_ar ? "no ar" : "fora do ar"} · ${m.visto ? ha(e.agora - m.visto) : "nunca"}</span></div>`).join("")
-        : `<p class="suave">Nenhum módulo ainda. Os módulos aparecem aqui quando mandarem a primeira mensagem.</p>`;
-    },
-    demo: agora => ({modulos: [
-      {id: 1, tipo: "solo", nome: "Café gotejo", no_ar: true, visto: agora - 600},
-      {id: 2, tipo: "solo", nome: "Café alto", no_ar: true, visto: agora - 1500},
-      {id: 3, tipo: "clima", nome: "Estação", no_ar: true, visto: agora - 60},
-      {id: 4, tipo: "rega", nome: "Sabiá Lite", no_ar: true, visto: agora - 30}]})
+      definir("resumoModulosDetalhe", avisos.length ? avisos.length + (avisos.length > 1 ? " avisos" : " aviso") : "tudo certo");
+
+      const ordenados = ms.slice().sort((a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo));
+      $("cartoesModulos").innerHTML = ordenados.length ? ordenados.map(m => {
+        const t = TIPOS_MODULO[m.tipo] || {nome: "Módulo"};
+        const tem = (e.avisos || []).some(a => a.chave === m.chave && a.nivel === "erro");
+        return `<div class="cartao modulo${m.no_ar ? "" : " fora"}${tem ? " com-erro" : ""}">
+          <div class="linha"><span class="suave pequeno">${t.nome} · ${m.via === "radio" ? "rádio" : "Wi-Fi"}</span>
+            <span class="selo${m.no_ar ? " no-ar" : ""}">${m.no_ar ? "no ar" : "fora do ar"}</span></div>
+          <h3>${texto(m.nome)}</h3>
+          <p>${texto(resumoModulo(m, e))}</p>
+          <p class="suave pequeno">${m.visto_ha == null ? "ainda não respondeu" : m.visto_ha < 90 ? "respondeu agora" : "respondeu " + ha(m.visto_ha)}${m.ip ? " · " + texto(m.ip) : ""}</p>
+          ${m.ip ? `<a class="pequeno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele ›</a>` : ""}
+        </div>`;
+      }).join("") : `<div class="cartao"><p class="suave">Nenhum módulo ainda. Ligue os módulos no mesmo Wi-Fi da casa que o Ninho: eles aparecem aqui sozinhos em alguns minutos. Também dá para procurar ou adicionar pelo endereço em Ajustes › Módulos.</p></div>`;
+    }
   });
 })();

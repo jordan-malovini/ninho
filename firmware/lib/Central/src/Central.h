@@ -13,7 +13,7 @@
 
 namespace ninho {
 
-constexpr size_t MAX_MODULOS = 16;
+constexpr size_t MAX_MODULOS = 40;  // até 10 de cada tipo pelo rádio
 
 struct Modulo {
   uint16_t id = 0;

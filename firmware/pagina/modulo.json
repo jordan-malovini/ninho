@@ -9,12 +9,35 @@
   "senha_padrao": "ninho1234",
   "senha_wifi_padrao": "ninho1234",
   "guias": [
-    {"id": "painel", "titulo": "Painel"},
-    {"id": "solo", "titulo": "Solo"},
-    {"id": "clima", "titulo": "Clima"},
-    {"id": "rega", "titulo": "Rega"},
-    {"id": "historico", "titulo": "Histórico"}
+    {
+      "id": "painel",
+      "titulo": "Painel"
+    },
+    {
+      "id": "solo",
+      "titulo": "Solo"
+    },
+    {
+      "id": "clima",
+      "titulo": "Clima"
+    },
+    {
+      "id": "rega",
+      "titulo": "Rega"
+    },
+    {
+      "id": "historico",
+      "titulo": "Histórico"
+    }
   ],
-  "ajustes": ["identificacao", "rede", "data-hora", "nuvem", "seguranca", "sistema"],
+  "ajustes": [
+    "identificacao",
+    "modulos",
+    "rede",
+    "data-hora",
+    "nuvem",
+    "seguranca",
+    "sistema"
+  ],
   "padrao": {}
 }

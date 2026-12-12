@@ -1,14 +1,17 @@
 // NINHO - central do ecossistema.
 //
-// Hoje: rede própria + Wi-Fi da casa e a página com todas as guias (base comum),
-// e escuta mensagens por ESP-NOW (o rádio Wi-Fi que todo ESP32 já tem), a
-// fase 1 da comunicação. O LoRa entra depois, com a mesma mensagem.
+// Rede própria + Wi-Fi da casa e a página com todas as guias (base comum).
+// Acha os módulos de dois jeitos:
+//  - no Wi-Fi da casa (mDNS), e lê o /api/estado de cada um (src/modulos.cpp);
+//  - pelo rádio: ESP-NOW (o rádio Wi-Fi que todo ESP32 já tem) e, depois, LoRa,
+//    com a mesma mensagem de 16 bytes.
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_now.h>
 
 #include "Base.h"
 #include "Central.h"
+#include "modulos.h"
 #include "pinos.h"
 
 static ninho::Central central;
@@ -34,6 +37,7 @@ static const char* nomeEstado(uint8_t e) {
 static const char* nomeBateria(uint16_t mV) { return mV >= 3800 ? "boa" : mV >= 3500 ? "media" : "fraca"; }
 
 static void preencherEstado(JsonObject e) {
+  ninho::modulosEstado(e);
   const uint32_t agora = comum::agora();
   JsonArray modulos = e["modulos"].to<JsonArray>();
   JsonArray solo = e["solo"].to<JsonArray>();
@@ -106,9 +110,11 @@ void setup() {
   delay(200);
   Serial.println("\n[ninho] iniciando");
   comum::Ganchos g;
-  g.versao = "0.1";
+  g.versao = "0.2";
   g.estado = preencherEstado;
+  g.rotas = ninho::modulosRotas;
   comum::iniciar(g);
+  ninho::modulosIniciar();
   if (esp_now_init() == ESP_OK) {
     esp_now_register_recv_cb(aoReceber);
     Serial.printf("[ninho] ESP-NOW ouvindo (MAC %s)\n", WiFi.macAddress().c_str());

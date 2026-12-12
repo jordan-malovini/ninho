@@ -1,0 +1,14 @@
+/* Ninho: cartões dos módulos no Painel */
+.cartoes-modulos{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:700px){.cartoes-modulos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1200px){.cartoes-modulos{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cartao.modulo{display:flex;flex-direction:column;gap:6px}
+.cartao.modulo h3{margin:2px 0 0;font-size:18px}
+.cartao.modulo p{margin:0}
+.cartao.modulo a{color:var(--destaque);text-decoration:none;font-weight:600;margin-top:4px}
+.cartao.modulo.fora{opacity:.75}
+.cartao.modulo.com-erro{box-shadow:inset 3px 0 0 var(--erro)}
+.cartao.modulo .selo.no-ar{background:var(--chip);color:var(--destaque-escuro)}
+/* Ajustes › Módulos: botões pequenos ao lado de cada módulo */
+.acoes-item{display:flex;gap:8px;flex:none}
+.acoes-item .btn{width:auto;min-height:36px;padding:6px 12px;font-size:13px}
