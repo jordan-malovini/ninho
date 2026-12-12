@@ -32,6 +32,19 @@
   enviadas 3 vezes por ESP-NOW em `POST /api/rega/radio`. Quem recebe faz uma vez só e descarta depois do
   prazo (`ordemValeParaMim`, com testes). O Sabiá Lite ainda precisa ganhar o lado que recebe.
 
+### Fase 4: registro de todos, Drive, linha do tempo e relatório
+- Registro do Ninho (`src/registro.cpp`): uma linha por módulo a cada 10 min (cartão SD) ou 30 min (memória
+  da placa), num arquivo por dia: `07:30;bemtevi;temperatura=27.4;umidade=64` (`lib/Central/src/Linha.h`,
+  com testes). Cartão SD opcional (pinos do Sabiá); sem cartão, limpa os dias velhos já enviados quando a
+  memória passa de 80%; no cartão guarda 1 ano.
+- Linha do tempo (`/api/eventos`): regas que começam e param, solo que muda de estado, bateria fraca, falta
+  de energia no Sabiá, módulo que para de responder (mais de 2 h) e volta.
+- Relatório da semana (`/api/relatorio`) na guia Histórico, com botão Imprimir.
+- `/api/historico` para os gráficos (série `modulo.serie`, e as das guias Solo e Clima) e `/historico.csv`.
+- Envio ao Drive igual ao Sabiá: `tools/drive/Codigo.gs` grava numa planilha por mês e **confere as
+  planilhas dos módulos** (`?conferir=1`): linhas por dia de cada pasta nos últimos 14 dias, ao lado do que o
+  Ninho registrou. Cartão "Conferência com o Drive" no Histórico. Instalação em `docs/drive.md`.
+
 ## [0.1] - em desenvolvimento
 
 ### Adicionado

@@ -1,0 +1,607 @@
+#include "registro.h"
+
+#include <HTTPClient.h>
+#include <LittleFS.h>
+#include <Preferences.h>
+#include <SD.h>
+#include <SPI.h>
+#include <WiFiClientSecure.h>
+
+#include <algorithm>
+#include <map>
+#include <vector>
+
+#include "Base.h"
+#include "Hora.h"
+#include "Linha.h"
+#include "Rede.h"
+#include "modulos.h"
+#include "pinos.h"
+
+namespace ninho {
+
+namespace {
+
+constexpr uint8_t USO_LIMPAR_PCT = 80, USO_ALVO_PCT = 65;
+constexpr uint32_t DIAS_NO_CARTAO = 365;
+constexpr size_t TAMANHO_MAX_DIA = 200000;     // um dia maior que isso não vai inteiro ao Drive
+constexpr size_t EVENTOS_MAX = 48000;          // bytes do arquivo da linha do tempo
+constexpr uint16_t ESPERA_DRIVE_MS = 45000;
+constexpr uint8_t DIAS_POR_ENVIO = 7;
+constexpr uint32_t FORA_DO_AR_S = 2 * 3600;    // só vira evento depois de 2 h sem resposta
+const char* const ARQUIVO_EVENTOS = "/eventos.csv";
+
+SPIClass spiCartao(HSPI);
+fs::FS* arquivos = &LittleFS;
+bool temArquivos = false, noCartao = false, falhaDeGravacao = false;
+const Central* radio = nullptr;
+uint32_t ultimoMinuto = UINT32_MAX, ultimoDiaLimpo = 0;
+char erroDrive[64] = "";
+
+// Estado anterior de cada módulo do Wi-Fi, para achar o que mudou (linha do tempo)
+int16_t setorAntes[MAX_REDE];
+char estadoAntes[MAX_REDE][12];
+bool foraAvisado[MAX_REDE], fracaAvisada[MAX_REDE], conhecido[MAX_REDE];
+
+// ------------------------------------------------------------- datas
+
+int32_t fuso() { return comum::config().fuso_min; }
+uint32_t diaDe(uint32_t utc) { return static_cast<uint32_t>((static_cast<int64_t>(utc) + fuso() * 60) / 86400); }
+uint16_t minutoDe(uint32_t utc) { return static_cast<uint16_t>((static_cast<int64_t>(utc) + fuso() * 60) % 86400 / 60); }
+uint32_t inicioDoDia(uint32_t dia) { return static_cast<uint32_t>(static_cast<int64_t>(dia) * 86400 - fuso() * 60); }
+void dataDoDia(uint32_t dia, char saida[11]) {
+  char iso[20];
+  isoLocal(dia * 86400, 0, iso);
+  memcpy(saida, iso, 10);
+  saida[10] = 0;
+}
+void caminhoDoDia(uint32_t dia, char saida[20]) {
+  char d[11];
+  dataDoDia(dia, d);
+  snprintf(saida, 20, "/d/%.4s%.2s%.2s.csv", d, d + 5, d + 8);
+}
+bool diaDoNome(const char* nome, uint32_t& dia) {
+  const char* base = strrchr(nome, '/');
+  base = base ? base + 1 : nome;
+  int a, m, d;
+  if (sscanf(base, "%4d%2d%2d", &a, &m, &d) != 3 || a < 2024 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  dia = static_cast<uint32_t>(diasDesde1970(a, m, d));
+  return true;
+}
+uint16_t intervaloMin() { return noCartao ? 10 : 30; }
+
+// ------------------------------------------------------------- arquivos
+
+void acrescentar(const char* caminho, const char* linha) {
+  if (!temArquivos || !linha[0]) return;
+  File f = arquivos->open(caminho, FILE_APPEND);
+  if (!f) {
+    falhaDeGravacao = true;
+    return;
+  }
+  falhaDeGravacao = f.println(linha) == 0;
+  f.close();
+}
+
+bool lerLinha(File& f, char* linha, size_t tamanho) {
+  if (!f.available()) return false;
+  const size_t n = f.readBytesUntil('\n', linha, tamanho - 1);
+  linha[n] = 0;
+  if (n && linha[n - 1] == '\r') linha[n - 1] = 0;
+  return true;
+}
+
+std::vector<uint32_t> diasGuardados() {
+  std::vector<uint32_t> dias;
+  File pasta = arquivos->open("/d");
+  if (!pasta || !pasta.isDirectory()) return dias;
+  for (File f = pasta.openNextFile(); f; f = pasta.openNextFile()) {
+    uint32_t dia;
+    if (diaDoNome(f.name(), dia)) dias.push_back(dia);
+    f.close();
+  }
+  pasta.close();
+  std::sort(dias.begin(), dias.end());
+  return dias;
+}
+
+uint32_t diaEnviado() {
+  Preferences p;
+  p.begin("registro", true);
+  const uint32_t d = p.getULong("driveDia", 0);
+  p.end();
+  return d;
+}
+
+int usoPct() {
+  if (noCartao || !temArquivos) return -1;
+  const size_t total = LittleFS.totalBytes();
+  return total ? static_cast<int>(LittleFS.usedBytes() * 100 / total) : -1;
+}
+
+// Memória quase cheia (ou dias velhos no cartão): apaga os mais antigos que já foram ao Drive.
+void abrirEspaco(uint32_t hoje) {
+  const uint32_t enviadoAte = comum::config().nuvem ? diaEnviado() : UINT32_MAX;
+  for (uint32_t dia : diasGuardados()) {
+    if (dia >= hoje) break;
+    if (noCartao) {
+      if (dia + DIAS_NO_CARTAO >= hoje) break;
+    } else if (usoPct() <= (dia + 60 < hoje ? USO_ALVO_PCT : USO_LIMPAR_PCT)) {
+      break;
+    }
+    if (dia > enviadoAte && dia + 60 >= hoje) continue;  // ainda não foi para o Drive
+    char c[20];
+    caminhoDoDia(dia, c);
+    arquivos->remove(c);
+  }
+}
+
+// ------------------------------------------------------------- linha do tempo
+
+void cortarEventos() {
+  File f = arquivos->open(ARQUIVO_EVENTOS, FILE_READ);
+  if (!f) return;
+  if (f.size() <= EVENTOS_MAX) {
+    f.close();
+    return;
+  }
+  f.seek(f.size() - EVENTOS_MAX / 2);
+  char linha[160];
+  lerLinha(f, linha, sizeof(linha));  // a primeira pode estar cortada
+  std::vector<String> resto;
+  while (lerLinha(f, linha, sizeof(linha))) resto.push_back(linha);
+  f.close();
+  File g = arquivos->open(ARQUIVO_EVENTOS, FILE_WRITE);
+  for (const String& l : resto) g.println(l);
+  g.close();
+}
+
+// ------------------------------------------------------------- o que gravar de cada módulo
+
+String nomeDe(const ModuloRede& m) { return m.nome[0] ? String(m.nome) : String(m.host); }
+
+size_t valoresDoWifi(TipoModulo tipo, JsonDocument& e, Valor* v) {
+  size_t n = 0;
+  auto add = [&](const char* serie, JsonVariantConst x) {
+    if (x.is<float>() || x.is<int>()) v[n++] = Valor{serie, x.as<float>()};
+  };
+  switch (tipo) {
+    case TipoModulo::JoaoDeBarro:
+      add("umidade", e["leitura"]["umidade"]);
+      add("bateria_mv", e["leitura"]["bateria_mV"]);
+      break;
+    case TipoModulo::BemTeVi: {
+      JsonVariantConst c = e["clima"];
+      add("temperatura", c["temperatura"]);
+      add("umidade", c["umidade"]);
+      add("pressao", c["pressao"]);
+      add("luz", c["luz"]);
+      add("chuva", c["chuva_hoje_mm"]);
+      add("vento", c["vento_ms"]);
+      add("rajada", c["rajada_ms"]);
+      break;
+    }
+    case TipoModulo::Sabia:
+    case TipoModulo::SabiaLite: {
+      v[n++] = Valor{"setor", e["atual"].isNull() ? 0.0f : static_cast<float>(e["atual"]["setor"] | 0)};
+      JsonVariantConst c = e["clima"];
+      add("temperatura", c["tempC"]);
+      add("umidade", c["umidadePct"]);
+      add("chuva", c["chuvaHojeMm"]);
+      add("vento", c["ventoMs"]);
+      break;
+    }
+    default:
+      break;
+  }
+  return n;
+}
+
+void gravarTudo(uint32_t agora) {
+  char caminho[20], linha[256];
+  caminhoDoDia(diaDe(agora), caminho);
+  const uint16_t minuto = minutoDe(agora);
+  Valor v[10];
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || vistoHa > 3600) continue;  // dado velho não entra
+    JsonDocument e;
+    if (deserializeJson(e, moduloEstadoBruto(i))) continue;
+    const size_t n = valoresDoWifi(m.tipo, e, v);
+    if (n && montarLinha(linha, sizeof(linha), minuto, m.host, v, n)) acrescentar(caminho, linha);
+  }
+  if (!radio) return;
+  for (size_t i = 0; i < radio->quantos(); i++) {
+    const Modulo& r = *radio->modulo(i);
+    if (!radio->noAr(r, agora, 3600)) continue;
+    char nome[24];
+    size_t n = 0;
+    switch (r.tipo) {
+      case comum::TipoMensagem::Solo:
+        snprintf(nome, sizeof(nome), "radio-solo-%u", r.id);
+        v[n++] = Valor{"umidade", r.solo.umidade1_x10 / 10.0f};
+        v[n++] = Valor{"bateria_mv", static_cast<float>(r.solo.bateria_mV)};
+        break;
+      case comum::TipoMensagem::Clima:
+        snprintf(nome, sizeof(nome), "radio-clima-%u", r.id);
+        v[n++] = Valor{"temperatura", r.clima.temperatura_x10 / 10.0f};
+        v[n++] = Valor{"umidade", r.clima.umidade_x10 / 10.0f};
+        v[n++] = Valor{"pressao", r.clima.pressao_x10 / 10.0f};
+        v[n++] = Valor{"chuva", r.clima.chuva_x10 / 10.0f};
+        break;
+      case comum::TipoMensagem::Rega:
+        snprintf(nome, sizeof(nome), "radio-rega-%u", r.id);
+        v[n++] = Valor{"setor", static_cast<float>(r.rega.setor)};
+        break;
+      default:
+        continue;
+    }
+    if (montarLinha(linha, sizeof(linha), minuto, nome, v, n)) acrescentar(caminho, linha);
+  }
+}
+
+// Compara com a última vez e anota na linha do tempo o que mudou.
+void acharEventos() {
+  static const char* const ESTADOS[][2] = {{"encharcado", "Encharcado"}, {"ideal", "Ideal"}, {"atencao", "Atenção"}, {"critico", "Crítico"}};
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa)) {
+      conhecido[i] = false;
+      continue;
+    }
+    const String nome = nomeDe(m);
+    char texto[96];
+    if (!conhecido[i]) {  // primeira vez desde que o Ninho ligou: só guarda como está
+      conhecido[i] = true;
+      setorAntes[i] = -1;
+      estadoAntes[i][0] = 0;
+      foraAvisado[i] = fracaAvisada[i] = false;
+    }
+    if (vistoHa != UINT32_MAX && vistoHa > FORA_DO_AR_S && !foraAvisado[i]) {
+      foraAvisado[i] = true;
+      registrarEvento(m.host, (nome + " parou de responder").c_str());
+    } else if (vistoHa < 600 && foraAvisado[i]) {
+      foraAvisado[i] = false;
+      registrarEvento(m.host, (nome + " voltou a responder").c_str());
+    }
+    if (vistoHa > 600) continue;
+    JsonDocument e;
+    if (deserializeJson(e, moduloEstadoBruto(i))) continue;
+    if (m.tipo == TipoModulo::Sabia || m.tipo == TipoModulo::SabiaLite) {
+      const int16_t setor = e["atual"].isNull() ? 0 : static_cast<int16_t>(e["atual"]["setor"] | 0);
+      if (setorAntes[i] >= 0 && setor != setorAntes[i]) {
+        if (setorAntes[i] > 0) {
+          snprintf(texto, sizeof(texto), "%s: setor %d parou", nome.c_str(), setorAntes[i]);
+          registrarEvento(m.host, texto);
+        }
+        if (setor > 0) {
+          snprintf(texto, sizeof(texto), "%s: setor %d começou a regar (%d min)", nome.c_str(), setor,
+                   static_cast<int>((e["atual"]["duracaoS"] | 0) / 60));
+          registrarEvento(m.host, texto);
+        }
+      }
+      setorAntes[i] = setor;
+      if (!e["retomada"].isNull() && !fracaAvisada[i]) {  // reaproveita a marca: aviso de queda de energia
+        fracaAvisada[i] = true;
+        registrarEvento(m.host, (nome + ": faltou energia, esperando para retomar a rega").c_str());
+      } else if (e["retomada"].isNull()) {
+        fracaAvisada[i] = false;
+      }
+    } else if (m.tipo == TipoModulo::JoaoDeBarro) {
+      const char* estado = e["leitura"]["estado"] | "";
+      if (estado[0] && estadoAntes[i][0] && strcmp(estado, estadoAntes[i]) != 0) {
+        const char* bonito = estado;
+        for (auto& par : ESTADOS)
+          if (!strcmp(par[0], estado)) bonito = par[1];
+        snprintf(texto, sizeof(texto), "%s: solo ficou %s (%.0f%%)", nome.c_str(), bonito,
+                 static_cast<double>(e["leitura"]["umidade"] | 0.0f));
+        registrarEvento(m.host, texto);
+      }
+      if (estado[0]) strlcpy(estadoAntes[i], estado, sizeof(estadoAntes[i]));
+      const bool fraca = !strcmp(e["leitura"]["bateria"] | "", "fraca");
+      if (fraca && !fracaAvisada[i]) registrarEvento(m.host, (nome + ": bateria fraca").c_str());
+      fracaAvisada[i] = fraca;
+    }
+  }
+}
+
+// ------------------------------------------------------------- rotas
+
+void tratarEventos() {
+  const int n = constrain(comum::servidor().arg("n").toInt() ?: 100, 1, 300);
+  std::vector<String> linhas;
+  File f = arquivos->open(ARQUIVO_EVENTOS, FILE_READ);
+  if (f) {
+    char linha[160];
+    while (lerLinha(f, linha, sizeof(linha))) {
+      linhas.push_back(linha);
+      if (linhas.size() > static_cast<size_t>(n)) linhas.erase(linhas.begin());
+    }
+    f.close();
+  }
+  JsonDocument doc;
+  JsonArray lista = doc["eventos"].to<JsonArray>();
+  for (auto it = linhas.rbegin(); it != linhas.rend(); ++it) {  // o mais novo primeiro
+    const int a = it->indexOf(';'), b = it->indexOf(';', a + 1);
+    if (a < 0 || b < 0) continue;
+    JsonArray l = lista.add<JsonArray>();
+    l.add(it->substring(0, a));
+    l.add(it->substring(a + 1, b));
+    l.add(it->substring(b + 1));
+  }
+  comum::responderJson(200, doc);
+}
+
+// Mínimo, máximo e média de cada série de cada módulo, um dia por vez.
+void tratarRelatorio() {
+  if (!comum::horaValida()) return comum::erro(400, "o Ninho ainda está sem hora certa");
+  const int dias = constrain(comum::servidor().arg("dias").toInt() ?: 7, 1, 31);
+  const uint32_t hoje = diaDe(comum::agora());
+  JsonDocument doc;
+  JsonArray lista = doc["dias"].to<JsonArray>();
+  char caminho[20], linha[256], modulo[40];
+  for (uint32_t dia = hoje - dias + 1; dia <= hoje; dia++) {
+    std::map<String, Resumo> resumos;  // "modulo|serie"
+    caminhoDoDia(dia, caminho);
+    File f = arquivos->open(caminho, FILE_READ);
+    if (f) {
+      while (lerLinha(f, linha, sizeof(linha))) {
+        uint16_t minuto;
+        if (!lerCabecaLinha(linha, minuto, modulo, sizeof(modulo))) continue;
+        for (char* p = strchr(linha + 6, ';'); p; p = strchr(p + 1, ';')) {
+          char* igual = strchr(p, '=');
+          if (!igual) continue;
+          char* fim = strchr(p + 1, ';');
+          if (fim && fim < igual) continue;
+          resumos[String(modulo) + "|" + String(p + 1).substring(0, igual - p - 1)].somar(strtof(igual + 1, nullptr));
+        }
+      }
+      f.close();
+    }
+    JsonObject d = lista.add<JsonObject>();
+    char data[11];
+    dataDoDia(dia, data);
+    d["dia"] = data;
+    JsonObject ms = d["modulos"].to<JsonObject>();
+    for (const auto& r : resumos) {
+      const int bar = r.first.indexOf('|');
+      JsonArray v = ms[r.first.substring(0, bar)][r.first.substring(bar + 1)].to<JsonArray>();
+      v.add(serialized(String(r.second.minimo, 1)));
+      v.add(serialized(String(r.second.maximo, 1)));
+      v.add(serialized(String(r.second.media(), 1)));
+      v.add(r.second.n);
+    }
+  }
+  doc["intervalo_min"] = intervaloMin();
+  comum::responderJson(200, doc);
+}
+
+void tratarCsv() {
+  const int dias = constrain(comum::servidor().arg("dias").toInt() ?: 7, 1, 400);
+  WebServer& s = comum::servidor();
+  s.sendHeader("Content-Disposition", "attachment; filename=ninho-registro.csv");
+  s.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  s.send(200, "text/csv; charset=utf-8", "dia;hora;modulo;valores\n");
+  const uint32_t hoje = comum::horaValida() ? diaDe(comum::agora()) : 0;
+  char linha[256], data[11], caminho[20];
+  for (uint32_t dia : diasGuardados()) {
+    if (dia + dias <= hoje) continue;
+    caminhoDoDia(dia, caminho);
+    dataDoDia(dia, data);
+    File f = arquivos->open(caminho, FILE_READ);
+    while (f && lerLinha(f, linha, sizeof(linha))) s.sendContent(String(data) + ";" + linha + "\n");
+    if (f) f.close();
+  }
+  s.sendContent("");
+}
+
+// ------------------------------------------------------------- Drive (igual ao Sabiá e ao Bem-te-vi)
+
+bool lerDia(uint32_t dia, String& conteudo) {
+  conteudo = "";
+  char c[20];
+  caminhoDoDia(dia, c);
+  File f = arquivos->open(c, FILE_READ);
+  if (!f) return false;
+  const size_t tamanho = f.size();
+  if (!tamanho || tamanho > TAMANHO_MAX_DIA || !conteudo.reserve(tamanho + 1)) {
+    f.close();
+    return false;
+  }
+  char bloco[257];
+  while (f.available()) {
+    const size_t n = f.readBytes(bloco, sizeof(bloco) - 1);
+    if (!n) break;
+    bloco[n] = 0;
+    conteudo += bloco;
+  }
+  f.close();
+  return conteudo.length() > 0;
+}
+
+bool transmitir(uint32_t dia, const String& conteudo) {
+  const String url = comum::config().nuvem_url;
+  char data[11];
+  dataDoDia(dia, data);
+  const String destino = url + (url.indexOf('?') < 0 ? "?dia=" : "&dia=") + data;
+  String confirmacao, resposta;
+  int codigo;
+  {
+    WiFiClientSecure cliente;
+    cliente.setInsecure();  // o ESP não guarda as autoridades do Google
+    HTTPClient http;
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    http.setTimeout(ESPERA_DRIVE_MS);
+    if (!http.begin(cliente, destino)) {
+      snprintf(erroDrive, sizeof(erroDrive), "endereco invalido");
+      return false;
+    }
+    http.addHeader("Content-Type", "text/plain; charset=utf-8");
+    codigo = http.POST(conteudo);
+    if (codigo == 302 || codigo == 303) confirmacao = http.getLocation();
+    else if (codigo > 0) resposta = http.getString();
+    http.end();
+  }
+  if (confirmacao.length()) {
+    WiFiClientSecure cliente;
+    cliente.setInsecure();
+    HTTPClient http;
+    http.setTimeout(ESPERA_DRIVE_MS);
+    if (!http.begin(cliente, confirmacao)) {
+      snprintf(erroDrive, sizeof(erroDrive), "endereco de confirmacao invalido");
+      return false;
+    }
+    codigo = http.GET();
+    if (codigo > 0) resposta = http.getString();
+    http.end();
+  }
+  if (codigo != 200) {
+    snprintf(erroDrive, sizeof(erroDrive), "sem resposta do Drive (codigo %d)", codigo);
+    return false;
+  }
+  if (resposta.indexOf("\"ok\":true") < 0) {
+    snprintf(erroDrive, sizeof(erroDrive), "o script nao confirmou o envio");
+    return false;
+  }
+  erroDrive[0] = 0;
+  return true;
+}
+
+}  // namespace
+
+void registrarEvento(const char* modulo, const char* texto) {
+  Serial.printf("[ninho] evento: %s\n", texto);
+  if (!temArquivos || !comum::horaValida()) return;
+  char quando[20], linha[192];
+  isoLocal(comum::agora(), fuso(), quando);
+  quando[10] = ' ';
+  quando[16] = 0;  // "AAAA-MM-DD HH:MM"
+  snprintf(linha, sizeof(linha), "%s;%s;%s", quando, modulo, texto);
+  acrescentar(ARQUIVO_EVENTOS, linha);
+  cortarEventos();
+}
+
+void registroIniciar(const Central& r) {
+  radio = &r;
+  spiCartao.begin(PINO_SD_SCK, PINO_SD_MISO, PINO_SD_MOSI, PINO_SD_CS);
+  if (SD.begin(PINO_SD_CS, spiCartao, 10000000) && SD.cardType() != CARD_NONE) {
+    arquivos = &SD;
+    noCartao = true;
+  } else {
+    SD.end();
+    arquivos = &LittleFS;
+    noCartao = false;
+  }
+  temArquivos = noCartao || LittleFS.begin(true);
+  if (temArquivos && !arquivos->exists("/d")) arquivos->mkdir("/d");
+  Serial.printf("[ninho] registro %s\n", !temArquivos ? "sem memoria" : noCartao ? "no cartao SD" : "na memoria da placa");
+}
+
+void registroTick() {
+  if (!temArquivos || !comum::horaValida()) return;
+  const uint32_t agora = comum::agora();
+  const uint32_t minuto = agora / 60;
+  if (minuto == ultimoMinuto) return;
+  ultimoMinuto = minuto;
+  acharEventos();
+  if (minutoDe(agora) % intervaloMin() == 0) gravarTudo(agora);
+  const uint32_t hoje = diaDe(agora);
+  if (hoje != ultimoDiaLimpo) {
+    ultimoDiaLimpo = hoje;
+    abrirEspaco(hoje);
+  }
+}
+
+void registroEstado(JsonObject e) {
+  JsonObject r = e["registro"].to<JsonObject>();
+  r["ok"] = temArquivos && !falhaDeGravacao;
+  r["cartao"] = noCartao;
+  const int uso = usoPct();
+  if (uso >= 0) r["uso_pct"] = uso;
+  r["intervalo_min"] = intervaloMin();
+  if (erroDrive[0]) r["erro_drive"] = erroDrive;
+}
+
+void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArray pontos) {
+  if (!temArquivos || ate <= desde) return;
+  // Qual módulo e qual série
+  String modulo, campo;
+  const char* ponto = strchr(serie, '.');
+  if (ponto) {
+    modulo = String(serie).substring(0, ponto - serie);
+    campo = ponto + 1;
+  } else if (!strncmp(serie, "solo-w", 6)) {
+    ModuloRede m;
+    uint32_t v;
+    if (!moduloCopia(atoi(serie + 6), m, v)) return;
+    modulo = m.host;
+    campo = "umidade";
+  } else if (!strncmp(serie, "solo-", 5)) {
+    modulo = String("radio-solo-") + (serie + 5);
+    campo = "umidade";
+  } else if (!strcmp(serie, "temperatura")) {  // a primeira estação (Bem-te-vi, senão Sabiá)
+    campo = "temperatura";
+    for (int volta = 0; volta < 2 && !modulo.length(); volta++)
+      for (size_t i = 0; i < MAX_REDE && !modulo.length(); i++) {
+        ModuloRede m;
+        uint32_t v;
+        if (moduloCopia(i, m, v) && m.tipo == (volta ? TipoModulo::Sabia : TipoModulo::BemTeVi)) modulo = m.host;
+      }
+    if (!modulo.length()) return;
+  } else {
+    return;
+  }
+  const uint32_t d0 = diaDe(desde), d1 = diaDe(ate);
+  const uint32_t porDia = 1440 / intervaloMin();
+  const uint32_t pulo = std::max<uint32_t>(1, ((d1 - d0 + 1) * porDia + 799) / 800);  // até ~800 pontos
+  char caminho[20], linha[256];
+  uint32_t contador = 0;
+  for (uint32_t dia = d0; dia <= d1; dia++) {
+    caminhoDoDia(dia, caminho);
+    File f = arquivos->open(caminho, FILE_READ);
+    if (!f) continue;
+    while (lerLinha(f, linha, sizeof(linha))) {
+      uint16_t minuto;
+      float v;
+      if (!lerValor(linha, modulo.c_str(), campo.c_str(), minuto, v)) continue;
+      const uint32_t t = inicioDoDia(dia) + minuto * 60u;
+      if (t < desde || t > ate || contador++ % pulo) continue;
+      JsonArray p = pontos.add<JsonArray>();
+      p.add(t);
+      p.add(static_cast<int32_t>(lroundf(v * 10)));
+    }
+    f.close();
+  }
+}
+
+void registroRotas(WebServer& s) {
+  s.on("/api/eventos", HTTP_GET, tratarEventos);
+  s.on("/api/relatorio", HTTP_GET, tratarRelatorio);
+  s.on("/historico.csv", HTTP_GET, tratarCsv);
+}
+
+const char* registroEnviarNuvem() {
+  if (!temArquivos || !comum::horaValida()) return "sem hora certa ainda";
+  if (!comum::config().nuvem_url[0]) return "falta o endereco do Apps Script";
+  const uint32_t hoje = diaDe(comum::agora());
+  const uint32_t enviado = diaEnviado();
+  uint8_t mandados = 0;
+  String conteudo;
+  for (uint32_t dia : diasGuardados()) {
+    if (dia <= enviado || dia + 60 < hoje || dia >= hoje || mandados >= DIAS_POR_ENVIO) continue;
+    if (!lerDia(dia, conteudo)) continue;
+    if (!transmitir(dia, conteudo)) return erroDrive;
+    mandados++;
+    Preferences p;
+    p.begin("registro", false);
+    p.putULong("driveDia", dia);
+    p.end();
+  }
+  // Hoje até agora, sem marcar como enviado (amanhã vai inteiro e o script troca as linhas)
+  if (mandados < DIAS_POR_ENVIO && lerDia(hoje, conteudo) && !transmitir(hoje, conteudo)) return erroDrive;
+  return nullptr;
+}
+
+}  // namespace ninho

@@ -123,6 +123,15 @@ bool moduloAlvo(size_t i, IPAddress& ip, TipoModulo& tipo) {
   return endereco(i, ip);
 }
 
+bool moduloCopia(size_t i, ModuloRede& copia, uint32_t& vistoHa) {
+  Travado t;
+  const ModuloRede* m = lista.em(i);
+  if (!m) return false;
+  copia = *m;
+  vistoHa = vistoSeg[i] && bruto[i].length() ? segundos() - vistoSeg[i] : UINT32_MAX;
+  return true;
+}
+
 String moduloEstadoBruto(size_t i) {
   Travado t;
   return i < MAX_REDE ? bruto[i] : String();

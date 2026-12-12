@@ -12,6 +12,7 @@
 #include "Base.h"
 #include "Central.h"
 #include "modulos.h"
+#include "registro.h"
 #include "pinos.h"
 
 static ninho::Central central;
@@ -38,6 +39,7 @@ static const char* nomeBateria(uint16_t mV) { return mV >= 3800 ? "boa" : mV >= 
 
 static void preencherEstado(JsonObject e) {
   ninho::modulosEstado(e);
+  ninho::registroEstado(e);
   const uint32_t agora = comum::agora();
   JsonArray modulos = e["modulos"].to<JsonArray>();
   JsonArray solo = e["solo"].to<JsonArray>();
@@ -163,6 +165,7 @@ static void rotaRegaRadio() {
 
 static void rotas(WebServer& s) {
   ninho::modulosRotas(s);
+  ninho::registroRotas(s);
   s.on("/api/rega/radio", HTTP_POST, rotaRegaRadio);
 }
 
@@ -171,11 +174,14 @@ void setup() {
   delay(200);
   Serial.println("\n[ninho] iniciando");
   comum::Ganchos g;
-  g.versao = "0.3";
+  g.versao = "0.4";
   g.estado = preencherEstado;
   g.rotas = rotas;
+  g.historico = ninho::registroHistorico;
+  g.enviarNuvem = ninho::registroEnviarNuvem;
   comum::iniciar(g);
   ninho::modulosIniciar();
+  ninho::registroIniciar(central);
   if (esp_now_init() == ESP_OK) {
     esp_now_register_recv_cb(aoReceber);
     esp_now_peer_info_t todos = {};
@@ -191,6 +197,7 @@ void setup() {
 
 void loop() {
   comum::atender();
+  ninho::registroTick();
   while (filaSai != filaEntra) {
     const auto r = central.receber(filaRadio[filaSai], comum::TAMANHO_MENSAGEM, comum::agora());
     filaSai = (filaSai + 1) % FILA_RADIO;
