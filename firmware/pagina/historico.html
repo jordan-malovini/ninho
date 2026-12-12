@@ -1,0 +1,29 @@
+    <!-- HISTÓRICO DO NINHO: relatório da semana, linha do tempo, conferência com o Drive e planilhas -->
+    <section id="historico" class="pagina oculto">
+      <div class="cartao" id="relatorioCartao">
+        <div class="linha" style="margin-bottom:6px"><h3 class="titulo-secao">Relatório da semana</h3>
+          <button type="button" class="btn contorno" id="btnImprimirRelatorio" style="width:auto">Imprimir</button></div>
+        <p class="suave pequeno" id="relatorioPeriodo"></p>
+        <div id="relatorioCorpo" class="relatorio"></div>
+      </div>
+      <div class="cartao">
+        <div class="linha" style="margin-bottom:10px"><h3 class="titulo-secao">Linha do tempo</h3>
+          <select id="eventosFiltro" class="seletor" style="max-width:50%"><option value="">Todos os módulos</option></select></div>
+        <div class="lista" id="listaEventos"></div>
+      </div>
+      <div class="cartao">
+        <div class="linha" style="margin-bottom:6px"><h3 class="titulo-secao">Conferência com o Drive</h3>
+          <button type="button" class="btn contorno" id="btnConferir" style="width:auto">Conferir agora</button></div>
+        <p class="suave pequeno" id="conferenciaTexto">Lê as planilhas que cada módulo mandou ao Drive e mostra se algum dia faltou. Precisa do envio ao Drive ligado em Ajustes › Nuvem.</p>
+        <div id="conferenciaCorpo" style="overflow-x:auto"></div>
+      </div>
+      <div class="cartao">
+        <h3 class="titulo-secao" style="margin-bottom:4px">Baixar dados (CSV)</h3>
+        <p class="suave pequeno" style="margin-bottom:10px" id="historicoTexto">O registro de todos os módulos, em planilha.</p>
+        <div class="downloads">
+          <a class="btn contorno" href="/historico.csv?dias=7">Última semana</a>
+          <a class="btn contorno" href="/historico.csv?dias=31">Último mês</a>
+          <a class="btn contorno" href="/historico.csv?dias=400">Tudo</a>
+        </div>
+      </div>
+    </section>

@@ -21,3 +21,17 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .vetor .campo>label{font-size:11px;font-weight:400;color:var(--suave)}
 .dias{display:flex;gap:6px;flex-wrap:wrap}
 .dias label{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px}
+/* Histórico: relatório, conferência e impressão */
+.relatorio{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:8px}
+@media (min-width:900px){.relatorio{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.relatorio-modulo .titulo-secao small{font-weight:400;font-size:12px;margin-left:6px}
+.tabela{border-collapse:collapse;width:100%;font-size:13px}
+.tabela th,.tabela td{padding:6px 8px;border-bottom:1px solid var(--trilho);text-align:left;white-space:nowrap}
+.tabela th{font-weight:600;color:var(--suave)}
+.tabela td.falta{color:var(--erro);font-weight:600}
+@media print{
+  body.imprimindo-relatorio .lateral,body.imprimindo-relatorio .navinferior,body.imprimindo-relatorio .topo .chips,
+  body.imprimindo-relatorio #historico>.cartao:not(#relatorioCartao),body.imprimindo-relatorio #btnImprimirRelatorio{display:none!important}
+  body.imprimindo-relatorio .cartao{box-shadow:none}
+}
+.seletor{border:1px solid var(--trilho);border-radius:10px;padding:6px 10px;background:var(--cartao);font:inherit;font-size:13px;color:inherit}

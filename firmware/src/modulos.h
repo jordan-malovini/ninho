@@ -23,6 +23,8 @@ void modulosRotas(WebServer& s);
 // Para as outras partes do Ninho (acesso.cpp):
 // endereço e tipo de um módulo da lista; false se a posição está livre ou ele sumiu.
 bool moduloAlvo(size_t i, IPAddress& ip, TipoModulo& tipo);
+// Cópia de um módulo da lista e há quantos segundos respondeu (UINT32_MAX = nunca).
+bool moduloCopia(size_t i, ModuloRede& copia, uint32_t& vistoHa);
 // Cópia do último /api/estado do módulo (vazio se nunca respondeu).
 String moduloEstadoBruto(size_t i);
 
