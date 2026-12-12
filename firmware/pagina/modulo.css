@@ -58,3 +58,4 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .ponto-mapa.fora i{background:#9A9A9A}
 .ponto-mapa.arrastavel{cursor:grab}
 .ponto-mapa.arrastavel i{outline:2px dashed var(--destaque);outline-offset:2px}
+.erro-texto{color:var(--erro)}

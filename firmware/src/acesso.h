@@ -30,6 +30,9 @@ bool acessoTemSenha(size_t i);
 void acessoEsquecer(size_t i);
 // Pede ao módulo, entrando com a senha guardada se precisar (e de novo se a sessão caiu).
 Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const String& corpo = String());
+// Cabeçalho para falar com o módulo com a senha guardada (entra se precisar):
+// nome = "Cookie" ou "X-Token". false se não tem senha ou não conseguiu entrar.
+bool acessoCabecalho(size_t i, String& nome, String& valor);
 // Confere a hora do módulo e acerta se estiver diferente da do Ninho.
 void acessoAcertarHora(size_t i);
 extern volatile bool acessoPedirHora;

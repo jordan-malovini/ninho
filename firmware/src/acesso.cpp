@@ -238,6 +238,18 @@ Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const St
   return r;
 }
 
+bool acessoCabecalho(size_t i, String& nome, String& valor) {
+  IPAddress ip;
+  TipoModulo tipo;
+  if (!moduloAlvo(i, ip, tipo) || !acessoTemSenha(i)) return false;
+  nome = ehSabia(tipo) ? "Cookie" : "X-Token";
+  // Entra de novo sempre: a sessão antiga pode ter caído e o envio do firmware é longo demais para repetir.
+  if (entrar(i, ip, tipo, senhaGuardada(i)) != 1) return false;
+  Travado t;
+  valor = credencial[i];
+  return valor.length() > 0;
+}
+
 void acessoAcertarHora(size_t i) {
   IPAddress ip;
   TipoModulo tipo;

@@ -54,6 +54,14 @@
 - Mapa do sítio no Painel: foto de fundo (diminuída no celular antes de ir para a placa; guardada no
   cartão ou na memória) e um ponto por módulo na cor do estado, arrastado para o lugar dele.
 
+### Fase 6: LoRa e atualizar todos pelo Ninho
+- LoRa (SX1262, RadioLib 7.1) opcional (`src/lora.cpp`): sem o rádio ligado o Ninho segue normal. Recebe a
+  mesma mensagem de 16 bytes do ESP-NOW e manda as ordens de rega também pelo LoRa. Parâmetros iguais para o
+  ecossistema em `comum/firmware/ComumLogica/src/Lora.h` (915 MHz, SF9, 125 kHz). Estado em Ajustes › Módulos.
+- Ajustes › Atualizar todos (`src/atualizacao.cpp`): o Ninho baixa das Releases do GitHub o firmware mais
+  novo de cada módulo marcado e manda direto para ele (sem guardar), um por vez, esperando cada um voltar;
+  o próprio Ninho por último. Mostra a versão de cada um, a data da versão no GitHub e o andamento.
+
 ## [0.1] - em desenvolvimento
 
 ### Adicionado
