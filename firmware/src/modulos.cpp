@@ -6,6 +6,7 @@
 #include <WiFi.h>
 
 #include "Base.h"
+#include "acesso.h"
 
 namespace ninho {
 
@@ -110,6 +111,25 @@ bool endereco(size_t i, IPAddress& ip) {
   return true;
 }
 
+}  // namespace
+
+bool moduloAlvo(size_t i, IPAddress& ip, TipoModulo& tipo) {
+  {
+    Travado t;
+    const ModuloRede* m = lista.em(i);
+    if (!m) return false;
+    tipo = m->tipo;
+  }
+  return endereco(i, ip);
+}
+
+String moduloEstadoBruto(size_t i) {
+  Travado t;
+  return i < MAX_REDE ? bruto[i] : String();
+}
+
+namespace {
+
 void consultar(size_t i) {
   IPAddress ip;
   if (!endereco(i, ip)) {
@@ -138,7 +158,7 @@ void consultar(size_t i) {
 }
 
 void tarefa(void*) {
-  uint32_t ultimaProcura = 0;
+  uint32_t ultimaProcura = 0, ultimaHora = 0;
   size_t proximo = 0;
   for (;;) {
     const bool temRede = WiFi.isConnected() || WiFi.softAPgetStationNum() > 0;
@@ -146,6 +166,20 @@ void tarefa(void*) {
       pedirProcura = false;
       ultimaProcura = millis();
       procurar();
+    }
+    // O Ninho passa a hora para todos: na partida (depois da primeira volta), a cada 6 h e quando pedem
+    const bool vezDaHora = acessoPedirHora || (ultimaHora == 0 ? millis() > 60000 : millis() - ultimaHora > 6UL * 3600 * 1000);
+    if (temRede && comum::horaValida() && vezDaHora) {
+      acessoPedirHora = false;
+      ultimaHora = millis();
+      for (size_t i = 0; i < MAX_REDE; i++) {
+        bool usado;
+        {
+          Travado t;
+          usado = lista.em(i) != nullptr;
+        }
+        if (usado) acessoAcertarHora(i);
+      }
     }
     if (temRede) {
       for (size_t n = 0; n < MAX_REDE; n++) {
@@ -166,8 +200,9 @@ void tarefa(void*) {
   }
 }
 
+// -2 = JSON inválido (lerCorpo já respondeu); -1 = módulo não existe
 int indiceDoCorpo(JsonDocument& doc) {
-  if (!comum::lerCorpo(doc)) return -1;
+  if (!comum::lerCorpo(doc)) return -2;
   const int i = doc["i"] | -1;
   Travado t;
   return i >= 0 && lista.em(i) ? i : -1;
@@ -183,6 +218,7 @@ void rotaNome() {
   if (!comum::autorizado()) return;
   JsonDocument doc;
   const int i = indiceDoCorpo(doc);
+  if (i == -2) return;
   if (i < 0) return comum::erro(400, "módulo não encontrado");
   {
     Travado t;
@@ -196,6 +232,7 @@ void rotaEsquecer() {
   if (!comum::autorizado()) return;
   JsonDocument doc;
   const int i = indiceDoCorpo(doc);
+  if (i == -2) return;
   if (i < 0) return comum::erro(400, "módulo não encontrado");
   {
     Travado t;
@@ -204,13 +241,14 @@ void rotaEsquecer() {
     falhas[i] = 0;
   }
   salvar(i);
+  acessoEsquecer(i);
   comum::responderOk();
 }
 
 void rotaAdicionar() {
   if (!comum::autorizado()) return;
   JsonDocument doc;
-  if (!comum::lerCorpo(doc)) return comum::erro(400, "corpo inválido");
+  if (!comum::lerCorpo(doc)) return;
   const char* end = doc["endereco"] | "";
   const TipoModulo tipo = tipoDaChave(doc["tipo"] | "");
   if (!end[0] || strlen(end) >= TAMANHO_HOST) return comum::erro(400, "endereço inválido");
@@ -235,6 +273,7 @@ void rotaAdicionar() {
 void modulosIniciar() {
   trava = xSemaphoreCreateMutex();
   restaurarTudo();
+  acessoIniciar();
   Serial.printf("[ninho] %u modulos guardados\n", static_cast<unsigned>(lista.quantos()));
   xTaskCreatePinnedToCore(tarefa, "modulos", 8192, nullptr, 1, nullptr, 0);
 }
@@ -251,6 +290,7 @@ void modulosEstado(JsonObject e) {
     o["tipo"] = chaveDoTipo(m->tipo);
     o["host"] = m->host;
     o["nome"] = m->nome;
+    o["senha"] = acessoTemSenha(i);
     if (m->ip) o["ip"] = IPAddress(m->ip).toString();
     if (vistoSeg[i] && bruto[i].length()) {
       const uint32_t ha = seg - vistoSeg[i];
@@ -269,6 +309,7 @@ void modulosRotas(WebServer& s) {
   s.on("/api/modulos/nome", HTTP_POST, rotaNome);
   s.on("/api/modulos/esquecer", HTTP_POST, rotaEsquecer);
   s.on("/api/modulos/adicionar", HTTP_POST, rotaAdicionar);
+  acessoRotas(s);
 }
 
 }  // namespace ninho

@@ -100,7 +100,7 @@ prepararEstado(e => {
     const t = TIPOS_MODULO[r.tipo] ? r.tipo : "outro";
     quantos[t] = (quantos[t] || 0) + 1;
     const x = r.estado || null;
-    todos.push({chave: "w" + r.i, i: r.i, via: "wifi", tipo: t, host: r.host, ip: r.ip, no_ar: !!r.no_ar,
+    todos.push({chave: "w" + r.i, i: r.i, via: "wifi", tipo: t, host: r.host, ip: r.ip, no_ar: !!r.no_ar, senha: !!r.senha,
       visto_ha: r.visto_ha, nome: r.nome || (x && x.nome) || (TIPOS_MODULO[t] ? TIPOS_MODULO[t].nome : r.host) + (quantos[t] > 1 ? " " + quantos[t] : ""), e: x});
   }
   for (const r of e.modulos || []) {
@@ -128,14 +128,14 @@ prepararEstado(e => {
 // Modo demonstração: dois João-de-Barro, um Bem-te-vi e um Sabiá no Wi-Fi
 registrarGuia("ninho", {
   demo: agora => ({solo: [], clima: null, rega: null, modulos: [], rede: [
-    {i: 0, tipo: "joaodebarro", host: "joaodebarro", nome: "Café gotejo", ip: "192.168.0.41", no_ar: true, visto_ha: 40, visto: agora - 40,
+    {i: 0, tipo: "joaodebarro", host: "joaodebarro", nome: "Café gotejo", senha: true, ip: "192.168.0.41", no_ar: true, visto_ha: 40, visto: agora - 40,
       estado: {nome: "Café gotejo", leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}, nuvem: {ligada: true, ultimo: agora - 3000}}},
     {i: 1, tipo: "joaodebarro", host: "joaodebarro-2", nome: "Café alto", ip: "192.168.0.42", no_ar: true, visto_ha: 70, visto: agora - 70,
       estado: {nome: "Café alto", leitura: {umidade: 28.2, estado: "critico", bateria: "fraca", tempo: agora - 1500}}},
     {i: 2, tipo: "bemtevi", host: "bemtevi", nome: "", ip: "192.168.0.43", no_ar: true, visto_ha: 20, visto: agora - 20,
       estado: {nome: "Estação", clima: {temperatura: 27.4, umidade: 64, pressao: 1012, chuva_hoje_mm: 3.2, vento_ms: 2.5, rajada_ms: 6.1, luz: 42000, tempo: agora - 60},
         registro: {ok: true, cartao: true, dias: 12}}},
-    {i: 3, tipo: "sabia", host: "sabia", nome: "Sabiá do café", ip: "192.168.0.50", no_ar: true, visto_ha: 10, visto: agora - 10,
+    {i: 3, tipo: "sabia", host: "sabia", nome: "Sabiá do café", senha: true, ip: "192.168.0.50", no_ar: true, visto_ha: 10, visto: agora - 10,
       estado: {versao: "0.4.0", sistema: {drive: {ativo: true, erro: null}, cartaoSd: {ok: true}}, sessao: {senhaPadrao: false},
         atual: {setor: 2, fase: "regando", restanteS: 840, duracaoS: 2400, bomba: true}, fila: [{setor: 3, duracaoS: 1800}],
         proximaRega: {programa: "A", hora: "06:00", quando: "amanhã"}, pausaChuvaDias: 0, retomada: null,
@@ -184,5 +184,4 @@ if ($("listaModulosAjustes")) {
     $("novoEndereco").value = "";
   });
 }
-GUIAS.ninho.estado = desenharListaModulos;
-GUIAS.ninho.preencherAjustes = desenharListaModulos;
+GUIAS.ninho.estado = GUIAS.ninho.preencherAjustes = () => { desenharListaModulos(); desenharGruposModulos(); };
