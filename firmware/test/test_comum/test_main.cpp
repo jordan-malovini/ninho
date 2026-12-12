@@ -57,6 +57,38 @@ static void test_vento_e_rega() {
   TEST_ASSERT_EQUAL_UINT16(4, r.fila);
 }
 
+static void test_ordem() {
+  uint8_t m[TAMANHO_MENSAGEM];
+  Cabecalho c{TipoMensagem::Ordem, 0, 7, 0};
+  DadosOrdem d{};
+  d.para = 3;
+  d.pedido = Pedido::Ligar;
+  d.prazo_min = 2;
+  d.valor1 = 4;
+  d.valor2 = 15;
+  montarOrdem(m, c, d);
+  Cabecalho lido;
+  TEST_ASSERT_TRUE(lerCabecalho(m, sizeof(m), lido));
+  TEST_ASSERT_EQUAL(TipoMensagem::Ordem, lido.tipo);
+  const DadosOrdem o = lerOrdem(m);
+  TEST_ASSERT_EQUAL_UINT16(3, o.para);
+  TEST_ASSERT_EQUAL(Pedido::Ligar, o.pedido);
+  TEST_ASSERT_EQUAL_UINT8(4, o.valor1);
+  TEST_ASSERT_EQUAL_UINT16(15, o.valor2);
+  TEST_ASSERT_TRUE(ordemValeParaMim(lido, o, 3));
+  TEST_ASSERT_FALSE(ordemValeParaMim(lido, o, 4));  // era para outro
+  lido.idade_s = 121;
+  TEST_ASSERT_FALSE(ordemValeParaMim(lido, o, 3));  // passou do prazo
+  // Hora: 32 bits
+  DadosOrdem h{};
+  h.para = PARA_TODOS;
+  h.pedido = Pedido::Hora;
+  h.hora = 1800000123u;
+  montarOrdem(m, c, h);
+  TEST_ASSERT_EQUAL_UINT32(1800000123u, lerOrdem(m).hora);
+  TEST_ASSERT_TRUE(ordemValeParaMim(c, lerOrdem(m), 99));
+}
+
 static void test_mensagem_errada() {
   uint8_t m[TAMANHO_MENSAGEM] = {0};
   Cabecalho c;
@@ -114,6 +146,7 @@ int main() {
   RUN_TEST(test_solo_ida_e_volta);
   RUN_TEST(test_clima_temperatura_negativa);
   RUN_TEST(test_vento_e_rega);
+  RUN_TEST(test_ordem);
   RUN_TEST(test_mensagem_errada);
   RUN_TEST(test_token);
   RUN_TEST(test_nome_da_rede);

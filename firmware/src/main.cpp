@@ -80,6 +80,8 @@ static void preencherEstado(JsonObject e) {
         o["tipo"] = "rega";
         snprintf(nome, sizeof(nome), "Sabiá Lite %u", m.id);
         JsonObject r = e["rega"].to<JsonObject>();
+        r["id"] = m.id;
+        r["via"] = "radio";
         r["bomba"] = m.rega.bomba != 0;
         JsonArray setores = r["setores"].to<JsonArray>();
         JsonArray fila = r["fila"].to<JsonArray>();
@@ -105,18 +107,82 @@ static void preencherEstado(JsonObject e) {
   }
 }
 
+// Ordens curtas pelo rádio (Sabiá Lite sem Wi-Fi): enviadas 3 vezes com o mesmo
+// número; quem recebe faz uma vez só e descarta depois do prazo.
+static uint16_t numeroOrdem = 0;
+static const uint8_t TODOS_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+
+static bool enviarOrdem(const comum::DadosOrdem& d) {
+  uint8_t m[comum::TAMANHO_MENSAGEM];
+  comum::montarOrdem(m, comum::Cabecalho{comum::TipoMensagem::Ordem, 0, ++numeroOrdem, 0}, d);
+  bool ok = false;
+  for (int vez = 0; vez < 3; vez++) {
+    ok |= esp_now_send(TODOS_MAC, m, sizeof(m)) == ESP_OK;
+    delay(30);
+  }
+  return ok;
+}
+
+// POST /api/rega/radio {id, acao: "ligar"|"parar"|"pararTudo"|"programa"|"chuva", setor, minutos, programa, dias}
+static void rotaRegaRadio() {
+  if (!comum::autorizado()) return;
+  JsonDocument doc;
+  if (!comum::lerCorpo(doc)) return;
+  comum::DadosOrdem d{};
+  d.para = doc["id"] | comum::PARA_TODOS;
+  d.prazo_min = 2;  // ordem de rega velha não vale
+  const char* acao = doc["acao"] | "";
+  const int setor = doc["setor"] | 0, minutos = doc["minutos"] | 0, programa = doc["programa"] | 0, dias = doc["dias"] | 0;
+  if (!strcmp(acao, "ligar")) {
+    if (setor < 1 || setor > 16 || minutos < 1 || minutos > 240) return comum::erro(400, "setor ou tempo inválido");
+    d.pedido = comum::Pedido::Ligar;
+    d.valor1 = static_cast<uint8_t>(setor);
+    d.valor2 = static_cast<uint16_t>(minutos);
+  } else if (!strcmp(acao, "parar")) {
+    if (setor < 1 || setor > 16) return comum::erro(400, "setor inválido");
+    d.pedido = comum::Pedido::Parar;
+    d.valor1 = static_cast<uint8_t>(setor);
+  } else if (!strcmp(acao, "pararTudo")) {
+    d.pedido = comum::Pedido::PararTudo;
+    d.prazo_min = 0;  // parar sempre vale
+  } else if (!strcmp(acao, "programa")) {
+    if (programa < 0 || programa > 2) return comum::erro(400, "programa inválido");
+    d.pedido = comum::Pedido::Programa;
+    d.valor1 = static_cast<uint8_t>(programa);
+  } else if (!strcmp(acao, "chuva")) {
+    if (dias < 0 || dias > 14) return comum::erro(400, "dias inválidos");
+    d.pedido = comum::Pedido::Chuva;
+    d.valor1 = static_cast<uint8_t>(dias);
+    d.prazo_min = 0;
+  } else {
+    return comum::erro(400, "ação desconhecida");
+  }
+  if (!enviarOrdem(d)) return comum::erro(500, "o rádio não enviou");
+  comum::responderOk();
+}
+
+static void rotas(WebServer& s) {
+  ninho::modulosRotas(s);
+  s.on("/api/rega/radio", HTTP_POST, rotaRegaRadio);
+}
+
 void setup() {
   Serial.begin(115200);
   delay(200);
   Serial.println("\n[ninho] iniciando");
   comum::Ganchos g;
-  g.versao = "0.2";
+  g.versao = "0.3";
   g.estado = preencherEstado;
-  g.rotas = ninho::modulosRotas;
+  g.rotas = rotas;
   comum::iniciar(g);
   ninho::modulosIniciar();
   if (esp_now_init() == ESP_OK) {
     esp_now_register_recv_cb(aoReceber);
+    esp_now_peer_info_t todos = {};
+    memcpy(todos.peer_addr, TODOS_MAC, 6);
+    todos.channel = 0;  // o canal em que o Wi-Fi estiver
+    todos.encrypt = false;
+    esp_now_add_peer(&todos);
     Serial.printf("[ninho] ESP-NOW ouvindo (MAC %s)\n", WiFi.macAddress().c_str());
   } else {
     Serial.println("[ninho] ESP-NOW nao iniciou");
