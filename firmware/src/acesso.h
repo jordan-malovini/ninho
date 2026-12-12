@@ -1,0 +1,37 @@
+// NINHO - falar com os módulos com a senha de cada um.
+//
+// O Ninho pede a senha de cada módulo uma vez e guarda na placa. Com ela entra
+// no módulo do jeito dele:
+//  - Sabiá e Sabiá Lite: POST /api/sessao -> cookie "sabia=..." (docs/api.md do Sabiá);
+//  - João-de-Barro e módulos da base comum: POST /api/entrar -> token no cabeçalho X-Token.
+// A página do Ninho fala com qualquer módulo por POST /api/modulo, e o Ninho
+// repassa com a senha certa (o navegador não precisa saber o endereço nem a senha).
+//
+//   POST /api/modulo        (token) {i, metodo, caminho, corpo} -> a resposta do módulo
+//   POST /api/modulo/senha  (token) {i, senha}  confere no módulo e guarda
+//   POST /api/modulo/sair   (token) {i}         esquece a senha
+//   POST /api/modulos/hora  (token)             passa a hora do Ninho para todos agora
+#pragma once
+
+#include <Arduino.h>
+#include <WebServer.h>
+
+namespace ninho {
+
+struct Resposta {
+  int codigo = 0;  // código HTTP do módulo; negativo = não conectou
+  String corpo;
+  String tipo;     // Content-Type
+};
+
+void acessoIniciar();
+void acessoRotas(WebServer& s);
+bool acessoTemSenha(size_t i);
+void acessoEsquecer(size_t i);
+// Pede ao módulo, entrando com a senha guardada se precisar (e de novo se a sessão caiu).
+Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const String& corpo = String());
+// Confere a hora do módulo e acerta se estiver diferente da do Ninho.
+void acessoAcertarHora(size_t i);
+extern volatile bool acessoPedirHora;
+
+}  // namespace ninho

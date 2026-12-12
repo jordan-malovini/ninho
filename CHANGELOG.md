@@ -12,6 +12,17 @@
 - Ajustes › Módulos: procurar agora, adicionar pelo endereço, renomear e esquecer.
 - Base comum: `prepararEstado(fn)` e `[data-solto]` na página.
 
+### Fase 2: ajustes de cada módulo pelo Ninho
+- Ajustes ganha um grupo por módulo ("Ajustes do Sabiá do café"), montado a partir do `/api/config` dele:
+  o mesmo formulário serve para Sabiá, Sabiá Lite, Bem-te-vi e João-de-Barro.
+- A senha de cada módulo é pedida uma vez e fica guardada no Ninho (`src/acesso.cpp`): cookie de sessão
+  no Sabiá, token `X-Token` nos outros. Se a sessão cair, o Ninho entra de novo sozinho.
+- `POST /api/modulo` repassa qualquer pedido da página ao módulo com a senha certa.
+- Copiar os ajustes de um módulo para outro do mesmo tipo (sem nome, Wi-Fi, senhas, Drive e calibração).
+- O Ninho passa a hora para todos: confere a cada 6 h e acerta quem estiver mais de 1 min errado
+  (`lib/Central/src/Hora.h`, com testes); botão "Passar a hora para todos".
+- `montar_pagina.py` aceita `"scripts"` extras no `modulo.json`.
+
 ## [0.1] - em desenvolvimento
 
 ### Adicionado

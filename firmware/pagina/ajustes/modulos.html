@@ -3,7 +3,11 @@
           <div class="campos">
             <p class="ajuda">O Ninho procura os módulos no Wi-Fi da casa sozinho, a cada 5 minutos. Cabem até 10 de cada tipo.</p>
             <div class="lista" id="listaModulosAjustes"></div>
-            <div class="downloads"><button type="button" class="btn contorno" id="btnProcurarModulos">Procurar agora</button></div>
+            <div class="downloads">
+              <button type="button" class="btn contorno" id="btnProcurarModulos">Procurar agora</button>
+              <button type="button" class="btn contorno" id="btnHoraTodos">Passar a hora para todos</button>
+            </div>
+            <p class="ajuda">O Ninho confere a hora dos módulos sozinho a cada 6 horas e acerta a de quem estiver errado. O Sabiá precisa da senha dele guardada aqui.</p>
             <p class="titulo-secao" style="margin-top:6px">Adicionar pelo endereço</p>
             <div class="duas">
               <div class="campo"><label for="novoEndereco">Endereço</label><input type="text" id="novoEndereco" placeholder="192.168.0.40" maxlength="31" autocapitalize="off"></div>
@@ -15,3 +19,6 @@
             <p class="ajuda">Só se algum módulo não aparecer sozinho (por exemplo, numa rede que não deixa o Ninho procurar).</p>
           </div>
         </details>
+
+        <!-- Um grupo por módulo, montado por ajustes-modulos.js -->
+        <div id="ajustesDosModulos" data-solto style="display:flex;flex-direction:column;gap:10px"></div>

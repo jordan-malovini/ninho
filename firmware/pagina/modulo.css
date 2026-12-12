@@ -12,3 +12,12 @@
 /* Ajustes › Módulos: botões pequenos ao lado de cada módulo */
 .acoes-item{display:flex;gap:8px;flex:none}
 .acoes-item .btn{width:auto;min-height:36px;padding:6px 12px;font-size:13px}
+/* Ajustes de cada módulo (formulário montado a partir do /api/config dele) */
+.editor-modulo{display:flex;flex-direction:column;gap:12px}
+.editor-modulo .campos{display:flex;flex-direction:column;gap:12px;padding:4px 0 8px 12px;border-left:2px solid var(--trilho);margin-left:2px}
+details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;padding:8px 0}
+.subgrupo{display:flex;flex-direction:column;gap:2px}
+.vetor{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.vetor .campo>label{font-size:11px;font-weight:400;color:var(--suave)}
+.dias{display:flex;gap:6px;flex-wrap:wrap}
+.dias label{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px}
