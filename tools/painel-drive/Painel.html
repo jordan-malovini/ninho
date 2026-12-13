@@ -171,6 +171,15 @@ dialog .acoes-dialogo .btn{flex:1}
 .lista .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--trilho);border-radius:10px}
 .lista .item b{font-weight:600}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.graficos{display:grid;gap:12px}  /* um gráfico por linha, de ponta a ponta (padrão de todos os módulos) */
+#soloSensores{grid-template-columns:repeat(var(--colunas-cel,2),minmax(0,1fr))}
+@media (min-width:900px){#soloSensores{grid-template-columns:repeat(var(--colunas,2),minmax(0,1fr))}}
+/* ?embutido: só os Ajustes, dentro do Ninho (sem menu, sem cabeçalho) */
+html.embutido .lateral,html.embutido .navinferior,html.embutido .topo{display:none!important}
+html.embutido .app{padding-left:0!important;min-height:0!important}
+html.embutido .conteudo{padding:0 0 80px!important;max-width:none}
+html.embutido body{background:transparent}
+html.embutido .barra-salvar{position:sticky!important;left:0!important;bottom:0!important;margin-top:12px}
 /* Ninho: cartões dos módulos no Painel */
 .cartoes-modulos{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 @media (min-width:700px){.cartoes-modulos{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -195,17 +204,11 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .dias{display:flex;gap:6px;flex-wrap:wrap}
 .dias label{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px}
 /* Histórico: relatório, conferência e impressão */
-.relatorio{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:8px}
-@media (min-width:900px){.relatorio{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.relatorio-modulo .titulo-secao small{font-weight:400;font-size:12px;margin-left:6px}
+.relatorio-previa{width:100%;height:900px;border:1px solid var(--trilho);border-radius:10px;background:#E9E6DD;display:block}
 .tabela{border-collapse:collapse;width:100%;font-size:13px}
 .tabela th,.tabela td{padding:6px 8px;border-bottom:1px solid var(--trilho);text-align:left;white-space:nowrap}
 .tabela th{font-weight:600;color:var(--suave)}
 .tabela td.falta{color:var(--erro);font-weight:600}
-@media print{
-  body.imprimindo-relatorio .lateral,body.imprimindo-relatorio .navinferior,body.imprimindo-relatorio .topo .chips,
-  body.imprimindo-relatorio #historico>.cartao:not(#relatorioCartao),body.imprimindo-relatorio #btnImprimirRelatorio{display:none!important}
-  body.imprimindo-relatorio .cartao{box-shadow:none}
 }
 .seletor{border:1px solid var(--trilho);border-radius:10px;padding:6px 10px;background:var(--cartao);font:inherit;font-size:13px;color:inherit}
 /* Gráficos: escolha das séries */
@@ -231,6 +234,99 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .ponto-mapa.fora i{background:#9A9A9A}
 .ponto-mapa.arrastavel{cursor:grab}
 .ponto-mapa.arrastavel i{outline:2px dashed var(--destaque);outline-offset:2px}
+.erro-texto{color:var(--erro)}
+/* Rega: o mesmo desenho do Painel do Sabiá Lite (destaque, fila e cartões dos setores) */
+.controlador{display:flex;flex-direction:column;gap:14px}
+.destaque{background:var(--destaque);color:#fff;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.destaque .grande{font-size:20px;font-weight:600;margin:2px 0 0}
+.destaque .barra{height:8px;background:rgba(255,255,255,.3)}
+.destaque .barra>div{background:#fff}
+.destaque .acoes{display:flex;gap:8px}
+.destaque .acoes .btn{flex:1}
+.destaque.parado{background:var(--cartao);color:var(--texto)}
+.destaque .btn.claro{background:rgba(255,255,255,.35);color:#fff;border:0}
+.destaque .btn.contorno-branco{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
+.bomba{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18)}
+.bomba .ponto{width:8px;height:8px;border-radius:50%;background:#9BE3B5}
+.bomba.desligada .ponto{background:rgba(255,255,255,.5)}
+.fila{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.fila .item{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 4px 2px 10px}
+.fila .item button{border:0;background:transparent;color:#fff;width:28px;height:28px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer}
+@media (min-width:900px){
+  .destaque{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:18px 20px}
+  .destaque .info{flex:1 1 360px}
+  .destaque .acoes{flex:0 0 auto}
+  .destaque .acoes .btn{flex:none;padding:0 18px}
+  .destaque .fila{flex-basis:100%}
+}
+.setores{display:grid;gap:10px}
+@media (min-width:900px){.setores{grid-template-columns:1fr 1fr}}
+.cartao.setor{display:flex;align-items:center;gap:12px;border:2px solid transparent}
+.cartao.setor.regando{border-color:var(--destaque)}
+.cartao.setor.inativo{opacity:.6}
+.setor .corpo{flex:1;min-width:0}
+.setor .nome{font-weight:600;font-size:15px;margin:0}
+.setor .situacao{font-size:12px;color:var(--suave);margin:2px 0 0}
+.setor.regando .situacao{color:var(--destaque-escuro)}
+.setor .btn{width:auto;flex:none;padding:0 16px}
+.pequeno-btn{width:auto;min-height:36px;padding:0 12px;font-size:13px}
+.pausa-chuva{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pausa-chuva>div:first-child{flex:1 1 220px}
+.pausa-chuva .campo{width:140px}
+.pausa-chuva .btn{width:auto;padding:0 18px}
+/* Ajustes de cada módulo: a tela de Ajustes do próprio módulo, embutida */
+/* Ajustes › Configurar módulos: um cartão por módulo; tocar abre a tela só dele */
+.cartoes-config{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:700px){.cartoes-config{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1200px){.cartoes-config{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.config-modulo{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid transparent;cursor:pointer;font:inherit;color:inherit;width:100%}
+.config-modulo>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.config-modulo b{font-size:15px}
+.config-modulo .seta{font-size:24px;color:var(--suave);line-height:1}
+.config-modulo:hover{border-color:var(--destaque)}
+.config-modulo.fora{opacity:.75}
+#formAjustes.vendo-modulo>*:not(#telaModulo){display:none!important}
+.tela-modulo-caixa{display:flex;flex-direction:column;gap:12px}
+.cabeca-modulo{display:flex;align-items:center;gap:14px}
+.cabeca-modulo h3{margin:0;font-size:20px}
+.cabeca-modulo p{margin:2px 0 0}
+.cabeca-modulo .voltar{width:auto;padding:0 14px;flex:none}
+.tela-modulo-caixa .corpo-modulo{display:flex;flex-direction:column;gap:12px}
+.situacao-config{border-radius:10px;padding:10px 14px;font-size:13px;background:var(--chip);color:var(--destaque-escuro)}
+.situacao-config.pendente{background:var(--alerta-fundo);color:var(--alerta)}
+.situacao-config.erro{background:#FDECEA;color:var(--erro)}
+.alerta-texto{color:var(--alerta);font-weight:600}
+.barra-modulo{position:sticky;bottom:12px;z-index:5;display:flex;gap:8px;align-items:center;background:var(--cartao);border:1px solid var(--trilho);border-radius:12px;padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.barra-modulo p{flex:1;margin:0;font-size:13px}
+.barra-modulo .btn{width:auto;padding:0 16px}
+@media (max-width:899px){.barra-modulo{bottom:76px}}
+
+/* Mapa do sítio (guia Solo) */
+.sitio{margin-bottom:12px}
+.sitio-topo{align-items:flex-start;gap:10px}
+.sitio-botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sitio-botoes .btn{width:auto;padding:0 14px}
+.sitio-botoes .esp{flex:1}
+.sitio-edicao{margin-top:10px}
+.sitio-corpo{display:flex;gap:12px;margin-top:10px}
+.sitio-mapa{flex:1;height:460px;border-radius:12px;overflow:hidden;background:#d9ddd6;position:relative;z-index:0}
+.sitio.editando .sitio-mapa{cursor:crosshair}
+.sitio-aviso{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--suave);font-size:14px}
+.sitio-painel{width:280px;flex:none;display:flex;flex-direction:column;gap:8px;max-height:460px;overflow:auto}
+.sitio-linha{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0}
+.sitio-linha i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--trilho)}
+.sitio-linha b,.sitio-linha .btn{margin-left:auto}
+.sitio-linha .btn{width:auto;min-height:30px;padding:0 10px;font-size:12px}
+.sitio-marcar{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+.sitio-legenda{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:12px;color:var(--suave)}
+.sitio-legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.sitio-dica{font:13px/1.35 inherit;min-width:170px}
+.sitio-dica .sitio-linha{padding:1px 0}
+.leaflet-tooltip.sitio-rotulo{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:600;font-size:12px;text-shadow:0 1px 3px #000}
+.leaflet-tooltip.sitio-rotulo::before{display:none}
+.sitio-modulo span{display:flex;width:28px;height:28px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 13px/24px system-ui;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.sitio-vertice{background:#fff;border:2px solid #2F6B4F;border-radius:50%}
+@media (max-width:899px){.sitio-corpo{flex-direction:column}.sitio-mapa{height:360px}.sitio-painel{width:auto;max-height:none}}
 
 body{padding:16px}
 .app-drive{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
@@ -267,7 +363,8 @@ const NOMES_UNIDADE = {"%": "Umidade (%)", "°C": "Temperatura (°C)", mm: "Chuv
 const SERIES_POR_TIPO = {
   joaodebarro: [["umidade", "Umidade do solo", "%"], ["bateria_mv", "Bateria", "mV"]],
   bemtevi: [["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"],
-    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"]],
+    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"],
+    ["raio", "Raios (distância)", "km"], ["raios", "Raios no dia", "raios"]],
   sabia: [["setor", "Setor regando", "setor"], ["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"], ["vento", "Vento", "m/s"]],
   sabialite: [["setor", "Setor regando", "setor"]]
 };
@@ -300,7 +397,10 @@ function criarGraficoGeral(raiz, op) {
   function series() { return op.series(); }
   function escolhidas() {
     const todas = series();
-    if (!g.escolhidas) g.escolhidas = todas.filter(s => /umidade do solo|temperatura|chuva/i.test(s.rotulo)).slice(0, 6).map(s => s.chave);
+    if (!g.escolhidas) {
+      const preferidas = todas.filter(s => /umidade do solo|temperatura|chuva/i.test(s.rotulo));
+      g.escolhidas = (preferidas.length ? preferidas : todas).slice(0, 6).map(s => s.chave);
+    }
     return todas.filter(s => g.escolhidas.includes(s.chave));
   }
 
@@ -370,14 +470,18 @@ function criarGraficoGeral(raiz, op) {
     }
     for (const d of ds) {
       if (!d.p.length) continue;
-      let caminho = "", antes = null;
-      for (const [t, v] of d.p) {
-        const salto = antes && t - antes[0] > Math.max(3 * 3600, dur / 40);  // buraco no registro: não liga os pontos
+      let caminho = "", antes = null, pontos = "";
+      const limite = Math.max(3 * 3600, dur / 40);
+      d.p.forEach(([t, v], i) => {
+        const salto = antes && t - antes[0] > limite;  // buraco no registro: não liga os pontos
         if (u === "setor" && antes && !salto) caminho += `L${X(t).toFixed(1)},${Y(antes[1]).toFixed(1)}`;
         caminho += (caminho && !salto ? "L" : "M") + X(t).toFixed(1) + "," + Y(v).toFixed(1);
+        // Ponto sozinho (sem vizinho perto dos dois lados): vira uma bolinha, senão não aparece
+        const prox = d.p[i + 1];
+        if ((!antes || salto) && (!prox || prox[0] - t > limite)) pontos += `<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.5" fill="${d.cor}"/>`;
         antes = [t, v];
-      }
-      svg += `<path d="${caminho}" fill="none" stroke="${d.cor}" stroke-width="2" stroke-linejoin="round"/>`;
+      });
+      svg += `<path d="${caminho}" fill="none" stroke="${d.cor}" stroke-width="2" stroke-linejoin="round"/>${pontos}`;
     }
     svg += `<line data-cursor x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--texto)" stroke-width="1" opacity="0"/></svg>`;
     caixa.querySelector("[data-svg]").innerHTML = svg;

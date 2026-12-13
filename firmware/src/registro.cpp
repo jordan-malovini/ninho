@@ -449,7 +449,7 @@ bool transmitir(uint32_t dia, const String& conteudo) {
   const String url = comum::config().nuvem_url;
   char data[11];
   dataDoDia(dia, data);
-  const String destino = url + (url.indexOf('?') < 0 ? "?dia=" : "&dia=") + data;
+  const String destino = url + (url.indexOf('?') < 0 ? "?dia=" : "&dia=") + data + comum::identificacaoNuvem("ninho");
   String confirmacao, resposta;
   int codigo;
   {
