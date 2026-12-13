@@ -19,6 +19,7 @@
 #include "Ajustes.h"
 #include "configs.h"
 #include "atualizacao.h"
+#include "RadioLora.h"
 #include "pinos.h"
 
 static ninho::Central central;
@@ -204,6 +205,8 @@ void setup() {
   g.rotas = rotas;
   g.historico = ninho::registroHistorico;
   g.enviarNuvem = ninho::registroEnviarNuvem;
+  g.lerAjustes = [](JsonObject c) { comum::loraLerConfig(c); };          // pinos do rádio LoRa (ComumRadio)
+  g.gravarAjustes = [](JsonVariantConst c) { return comum::loraAplicarConfig(c); };
   comum::iniciar(g);
   ninho::configsIniciar();  // antes da tarefa dos módulos
   ninho::modulosIniciar();

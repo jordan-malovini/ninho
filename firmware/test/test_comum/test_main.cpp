@@ -87,6 +87,14 @@ static void test_ordem() {
   montarOrdem(m, c, h);
   TEST_ASSERT_EQUAL_UINT32(1800000123u, lerOrdem(m).hora);
   TEST_ASSERT_TRUE(ordemValeParaMim(c, lerOrdem(m), 99));
+  // Ler às: a hora também em 32 bits
+  DadosOrdem la{};
+  la.para = 7;
+  la.pedido = Pedido::LerAs;
+  la.hora = 1800003600u;
+  montarOrdem(m, c, la);
+  TEST_ASSERT_TRUE(lerOrdem(m).pedido == Pedido::LerAs);
+  TEST_ASSERT_EQUAL_UINT32(1800003600u, lerOrdem(m).hora);
 }
 
 static void test_mensagem_errada() {
