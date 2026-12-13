@@ -577,6 +577,73 @@ void terminarFoto() {
   comum::responderOk();
 }
 
+// ---- Mapa do sítio (guia Solo): imagem de satélite, talhões e a posição de cada módulo.
+// GET /api/sitio -> {vista:[lat,lng,zoom], talhoes:[{id,nome,pontos:[[lat,lng]...],sensores:[id...]}],
+//                    modulos:{chave:[lat,lng]}}; POST /api/sitio com o mesmo (pede a senha).
+const char* const ARQUIVO_SITIO = "/sitio.json";
+constexpr size_t SITIO_MAX_TALHOES = 40, SITIO_MAX_PONTOS = 60, SITIO_MAX_MODULOS = 60;
+
+bool coordenadaValida(JsonVariantConst p) {
+  const double lat = p[0] | 999.0, lng = p[1] | 999.0;
+  return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+double arredondar6(double v) { return round(v * 1e6) / 1e6; }
+
+void tratarSitioGet() {
+  File f = temArquivos ? arquivos->open(ARQUIVO_SITIO, FILE_READ) : File();
+  JsonDocument doc;
+  if (!f || deserializeJson(doc, f)) doc.to<JsonObject>();
+  if (f) f.close();
+  comum::responderJson(200, doc);
+}
+
+void tratarSitioPost() {
+  if (!comum::autorizado()) return;
+  JsonDocument doc;
+  if (!comum::lerCorpo(doc)) return;
+  if (!temArquivos) return comum::erro(500, "sem memória para guardar");
+  JsonDocument limpo;
+  JsonVariantConst v = doc["vista"];
+  if (coordenadaValida(v)) {
+    JsonArray a = limpo["vista"].to<JsonArray>();
+    a.add(arredondar6(v[0].as<double>())); a.add(arredondar6(v[1].as<double>()));
+    a.add(constrain(v[2] | 16, 3, 20));
+  }
+  JsonArray talhoes = limpo["talhoes"].to<JsonArray>();
+  for (JsonObjectConst t : doc["talhoes"].as<JsonArrayConst>()) {
+    if (talhoes.size() >= SITIO_MAX_TALHOES) break;
+    JsonArrayConst pts = t["pontos"];
+    if (pts.size() < 3) continue;
+    JsonObject n = talhoes.add<JsonObject>();
+    n["id"] = String(t["id"] | "").substring(0, 12);
+    n["nome"] = String(t["nome"] | "Talhão").substring(0, 40);
+    JsonArray np = n["pontos"].to<JsonArray>();
+    for (JsonVariantConst p : pts) {
+      if (np.size() >= SITIO_MAX_PONTOS) break;
+      if (!coordenadaValida(p)) continue;
+      JsonArray c = np.add<JsonArray>();
+      c.add(arredondar6(p[0].as<double>())); c.add(arredondar6(p[1].as<double>()));
+    }
+    JsonArray ns = n["sensores"].to<JsonArray>();
+    for (JsonVariantConst s : t["sensores"].as<JsonArrayConst>()) {
+      if (ns.size() >= 16) break;
+      ns.add(s.is<const char*>() ? String(s.as<const char*>()).substring(0, 39) : String(s.as<long>()));
+    }
+  }
+  JsonObject mods = limpo["modulos"].to<JsonObject>();
+  for (JsonPairConst p : doc["modulos"].as<JsonObjectConst>()) {
+    if (mods.size() >= SITIO_MAX_MODULOS) break;
+    if (!coordenadaValida(p.value()) || strlen(p.key().c_str()) > 39) continue;
+    JsonArray c = mods[p.key().c_str()].to<JsonArray>();
+    c.add(arredondar6(p.value()[0].as<double>())); c.add(arredondar6(p.value()[1].as<double>()));
+  }
+  File f = arquivos->open(ARQUIVO_SITIO, FILE_WRITE);
+  if (!f) return comum::erro(500, "não gravou");
+  serializeJson(limpo, f);
+  f.close();
+  comum::responderOk();
+}
+
 }  // namespace
 
 void registrarEvento(const char* modulo, const char* texto) {
@@ -755,6 +822,8 @@ void registroRotas(WebServer& s) {
   s.on("/api/mapa", HTTP_POST, tratarMapaPost);
   s.on("/mapa.jpg", HTTP_GET, tratarFotoGet);
   s.on("/api/mapa/foto", HTTP_POST, terminarFoto, receberFoto);
+  s.on("/api/sitio", HTTP_GET, tratarSitioGet);
+  s.on("/api/sitio", HTTP_POST, tratarSitioPost);
 }
 
 const char* registroEnviarNuvem() {
