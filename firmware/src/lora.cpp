@@ -1,5 +1,7 @@
 #include "lora.h"
 
+#include "Ajustes.h"
+
 #include <RadioLib.h>
 #include <SPI.h>
 
@@ -44,9 +46,9 @@ bool loraIniciar() {
 void loraAtender(void (*aoReceber)(const uint8_t* m, size_t n)) {
   if (!ligado || !chegou) return;
   chegou = false;
-  uint8_t m[64];
+  uint8_t m[comum::PEDACO_MENSAGEM_MAX];
   const size_t n = radio.getPacketLength();
-  if (n > 0 && n <= sizeof(m) && radio.readData(m, n) == RADIOLIB_ERR_NONE && n == comum::TAMANHO_MENSAGEM) {
+  if (n > 0 && n <= sizeof(m) && radio.readData(m, n) == RADIOLIB_ERR_NONE && n >= comum::TAMANHO_MENSAGEM) {  // maior: pedaço de ajustes
     recebidas++;
     ultimoRssi = radio.getRSSI();
     ultimoSnr = radio.getSNR();

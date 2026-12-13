@@ -114,6 +114,24 @@ bool endereco(size_t i, IPAddress& ip) {
 
 }  // namespace
 
+// Módulo que fala só pelo rádio: ganha um lugar na lista ("radio-<tipo>-<id>", sem IP),
+// para ter a tela de Ajustes no Ninho e os ajustes guardados como os outros.
+int moduloDoRadio(TipoModulo tipo, uint16_t id) {
+  if (tipo == TipoModulo::Outro) return -1;
+  char host[TAMANHO_HOST];
+  snprintf(host, sizeof(host), "radio-%s-%u", chaveDoTipo(tipo), static_cast<unsigned>(id));
+  int i = -1;
+  Anotado a;
+  {
+    Travado t;
+    i = lista.procurar(host);
+    if (i >= 0) return i;
+    a = lista.anotar(host, 0, comum::agora(), &i, tipo);
+  }
+  if (a == Anotado::Novo && i >= 0) salvar(static_cast<size_t>(i));
+  return i;
+}
+
 bool moduloAlvo(size_t i, IPAddress& ip, TipoModulo& tipo) {
   {
     Travado t;

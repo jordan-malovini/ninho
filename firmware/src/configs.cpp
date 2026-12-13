@@ -225,7 +225,8 @@ void servirConfig(WebServer& s, size_t i, const ModuloRede& m) {
     doc = copias[i].doc;
   }
   if (!tem || !doc.length())
-    return responder(s, 503, "{\"erro\":\"o Ninho ainda nao conhece os ajustes deste modulo: ele precisa responder pelo Wi-Fi ao menos uma vez\"}");
+    return responder(s, 503, m.ip ? "{\"erro\":\"o Ninho ainda nao conhece os ajustes deste modulo: guarde a senha dele para o Ninho ler\"}"
+                                  : "{\"erro\":\"o Ninho ainda nao recebeu os ajustes deste modulo pelo radio: eles chegam na proxima noticia dele\"}");
   responder(s, 200, doc);
 }
 
@@ -384,6 +385,27 @@ bool configRadioPendente(size_t i, String& documento, uint32_t& versao) {
   documento = copias[i].doc;
   versao = copias[i].versao;
   return true;
+}
+
+void configRadioRecebida(size_t i, const String& documento) {
+  ModuloRede m;
+  uint32_t vistoHa;
+  if (i >= MAX_REDE || !moduloCopia(i, m, vistoHa) || !documento.length() || documento[0] != '{') return;
+  {
+    Travado t;
+    Copia& c = copias[i];
+    if (c.pendente) return;  // o que a pessoa salvou vale mais
+    c.doc = documento;
+    c.host = m.host;
+    c.lida = comum::agora();
+  }
+  gravar(i);
+}
+
+bool configConhecida(size_t i) {
+  if (i >= MAX_REDE) return false;
+  Travado t;
+  return copias[i].doc.length() > 0;
 }
 
 void configRadioEntregue(size_t i, uint32_t versao) {

@@ -15,6 +15,8 @@
 #include "registro.h"
 #include "lora.h"
 #include "acesso.h"
+#include "ajustes_radio.h"
+#include "Ajustes.h"
 #include "configs.h"
 #include "atualizacao.h"
 #include "pinos.h"
@@ -22,16 +24,29 @@
 static ninho::Central central;
 
 // O ESP-NOW chama isto na tarefa do Wi-Fi: só copia; o loop trata.
+// A mensagem comum tem 16 bytes; um pedaço de ajustes tem até PEDACO_MENSAGEM_MAX.
 static constexpr size_t FILA_RADIO = 8;
-static uint8_t filaRadio[FILA_RADIO][comum::TAMANHO_MENSAGEM];
+static uint8_t filaRadio[FILA_RADIO][comum::PEDACO_MENSAGEM_MAX];
+static uint8_t filaTamanho[FILA_RADIO];
 static volatile uint8_t filaEntra = 0, filaSai = 0;
 
 static void aoReceber(const esp_now_recv_info_t*, const uint8_t* dados, int tamanho) {
-  if (tamanho != static_cast<int>(comum::TAMANHO_MENSAGEM)) return;
+  if (tamanho < static_cast<int>(comum::TAMANHO_MENSAGEM) || tamanho > static_cast<int>(comum::PEDACO_MENSAGEM_MAX)) return;
   const uint8_t proximo = (filaEntra + 1) % FILA_RADIO;
   if (proximo == filaSai) return;  // cheia: perde esta
-  memcpy(filaRadio[filaEntra], dados, comum::TAMANHO_MENSAGEM);
+  memcpy(filaRadio[filaEntra], dados, tamanho);
+  filaTamanho[filaEntra] = static_cast<uint8_t>(tamanho);
   filaEntra = proximo;
+}
+
+// Uma mensagem de rádio (ESP-NOW ou LoRa): ajustes em pedaços, ou leitura de um módulo.
+static ninho::Recebida tratarRadio(const uint8_t* m, size_t n) {
+  if (ninho::ajustesRadioReceber(m, n)) return ninho::Recebida::Nova;
+  const ninho::Recebida r = central.receber(m, n, comum::agora());
+  comum::Cabecalho c;
+  if (r == ninho::Recebida::Nova && comum::lerCabecalho(m, n, c))
+    if (const ninho::Modulo* mod = central.procurar(c.id, c.tipo)) ninho::ajustesRadioNoticia(*mod);
+  return r;
 }
 
 static const char* nomeEstado(uint8_t e) {
@@ -232,12 +247,13 @@ static void climaDoRadio() {
 void loop() {
   comum::atender();
   climaDoRadio();
+  ninho::ajustesRadioTick();
   ninho::registroTick();
   ninho::loraAtender([](const uint8_t* m, size_t n) {
-    if (central.receber(m, n, comum::agora()) == ninho::Recebida::Nova) Serial.println("[ninho] mensagem LoRa recebida");
+    if (tratarRadio(m, n) == ninho::Recebida::Nova) Serial.println("[ninho] mensagem LoRa recebida");
   });
   while (filaSai != filaEntra) {
-    const auto r = central.receber(filaRadio[filaSai], comum::TAMANHO_MENSAGEM, comum::agora());
+    const auto r = tratarRadio(filaRadio[filaSai], filaTamanho[filaSai]);
     filaSai = (filaSai + 1) % FILA_RADIO;
     if (r == ninho::Recebida::Nova) Serial.println("[ninho] mensagem recebida");
   }

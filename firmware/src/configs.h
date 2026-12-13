@@ -30,5 +30,7 @@ void configsRotas(WebServer& s);       // POST /api/modulos/config/ler {i}: lê 
 // Rádio: o módulo i tem ajustes esperando? Devolve o documento (JSON) a mandar.
 bool configRadioPendente(size_t i, String& documento, uint32_t& versao);
 void configRadioEntregue(size_t i, uint32_t versao);  // o módulo confirmou pelo rádio
+void configRadioRecebida(size_t i, const String& documento);  // o módulo mandou os ajustes dele
+bool configConhecida(size_t i);
 
 }  // namespace ninho

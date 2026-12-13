@@ -31,6 +31,8 @@ enum class TipoMensagem : uint8_t {
   Vento = 4,       // Bem-te-vi: vento e raio
   Rega = 5,        // Sabiá Lite: estado dos setores
   Ordem = 6,       // Ninho -> módulo: hora certa e pedidos
+  Ajustes = 7,     // ajustes em pedaços, nos dois sentidos (Ajustes.h); mensagem maior que 16 bytes
+  AjustesOk = 8,   // confirmação de um pedaço de ajustes
 };
 
 struct Cabecalho {
@@ -83,7 +85,8 @@ struct DadosRega {
 //  14-15 valor 2 (minutos)
 //  Pedido::Hora usa 12-15 para os segundos desde 1970 (UTC).
 constexpr uint16_t PARA_TODOS = 0xFFFF;
-enum class Pedido : uint8_t { Hora = 1, Ligar = 2, Parar = 3, PararTudo = 4, Programa = 5, Chuva = 6 };
+// EnviarAjustes: o módulo manda os ajustes atuais dele em pedaços (Ajustes.h), para o Ninho ter a cópia.
+enum class Pedido : uint8_t { Hora = 1, Ligar = 2, Parar = 3, PararTudo = 4, Programa = 5, Chuva = 6, EnviarAjustes = 7 };
 
 struct DadosOrdem {
   uint16_t para;
