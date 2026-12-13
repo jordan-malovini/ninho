@@ -378,7 +378,7 @@ function configPadrao() {
       duracaoMin: aspersao ? 40 : 35,
       kc: 1.0, taxaMmH: aspersao ? 6 : 2.5, eficienciaPct: aspersao ? 80 : 90,
       deficitMinMm: aspersao ? 8 : 3, tempoMaxMin: aspersao ? 90 : 60,
-      janela: aspersao ? ["04:00", "08:00"] : ["00:00", "23:59"], fator: 1.0,
+      janela: aspersao ? ["04:00", "08:00"] : ["00:00", "23:59"], fator: 1.0, soloSensor: "",
     });
   }
   return {
@@ -500,6 +500,7 @@ const demo = {
       versao: "0.4-demo", hora: agora.toISOString(),
       // Para ver a demonstração sem Bem-te-vi, ponha ?sem-estacao no fim do endereço.
       sistema: { temEstacao: !location.search.includes("sem-estacao"), climaNinho: !location.search.includes("sem-estacao"),
+        solo: [{ nome: "Café gotejo", umidade: 58.4, idade_min: 12, faixa: "ideal" }, { nome: "Café alto", umidade: 27.9, idade_min: 25, faixa: "critico" }],
         wifi: true, ip: "192.168.0.50", modoAp: false, cartaoSd: { ok: true, usoPct: 12 },
         drive: { ativo: this.config.registro.drive, ultimoEnvio: "ontem, 23:00" }, rtc: true, ligadoHa: Math.round((Date.now() - this.t0) / 1000) + 86400 * 3 },
       sessao: { logado: this.logado },
@@ -1139,6 +1140,8 @@ function htmlSetor(i) {
       <div class="campo"><label>Janela: início</label><input type="time" data-cfg="${p}.janela.0"></div>
       <div class="campo"><label>Janela: fim</label><input type="time" data-cfg="${p}.janela.1"></div>
     </div>
+    <div class="campo"><label>Sensor de solo</label><select data-cfg="${p}.soloSensor" data-solo-setor="${i}"><option value="">Nenhum</option></select>
+      <p class="ajuda">O João-de-Barro deste setor, que o Ninho repassa. Nas regas da agenda: encharcado pula, ideal e atenção regam o programado, crítico rega o tempo máximo. Leitura com mais de 2 h não conta.</p></div>
     <p class="ajuda" style="margin-top:-8px">Nas regas da agenda, o setor só começa dentro da janela; fora dela, é pulado. Ligar na mão não respeita a janela. Na aspersão, prefira a madrugada. Início depois do fim atravessa a meia-noite (22:00 a 06:00).</p>
     <details class="subsetor"><summary><span>Balanço hídrico</span><span class="suave">›</span></summary><div class="campos">
       ${campoNumero(`${p}.taxaMmH`, "Taxa de aplicação", "mm/h", 'min="0.1" max="100" step="0.1"', "Medida no campo: método dos copos (aspersão) ou vazão dos gotejadores (gotejo).")}
@@ -1260,8 +1263,24 @@ function htmlAjustes() {
   ].join("");
 }
 
+function opcoesSolo(raiz) {
+  const r = estadoApp.rascunho;
+  if (!r || !raiz) return;
+  // Os sensores de solo que o Ninho mandou, para escolher em cada setor (o escolhido fica, mesmo sem notícia)
+  const sensoresSolo = ((estadoApp.estado && estadoApp.estado.sistema && estadoApp.estado.sistema.solo) || []);
+  $$("[data-solo-setor]", raiz).forEach(el => {
+    const atual = r.setores[el.dataset.soloSetor].soloSensor || "";
+    const nomes = sensoresSolo.map(x => x.nome);
+    if (atual && !nomes.includes(atual)) nomes.push(atual);
+    const FAIXA = {encharcado: "encharcado", ideal: "ideal", atencao: "atenção", critico: "crítico", velha: "sem notícia"};
+    el.innerHTML = `<option value="">Nenhum</option>` + nomes.map(n => { const x = sensoresSolo.find(y => y.nome === n);
+      return `<option value="${esc(n)}">${esc(n)}${x ? ` · ${x.umidade != null ? Math.round(x.umidade) + "% · " : ""}${FAIXA[x.faixa] || ""}` : " · sem notícia"}</option>`; }).join("");
+  });
+}
+
 function preencherAjustes() {
   const r = estadoApp.rascunho, raiz = $("#formAjustes");
+  opcoesSolo(raiz);
   $$("[data-cfg]", raiz).forEach(el => {
     const v = obter(r, el.dataset.cfg);
     if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
@@ -1429,6 +1448,7 @@ async function atualizar() {
     const e = await api.estado();
     const logadoAntes = estadoApp.logado;
     estadoApp.estado = e; estadoApp.logado = !!e.sessao?.logado; estadoApp.ultimaAtualizacao = Date.now();
+    if (estadoApp.rascunho) { opcoesSolo($("#formAjustes")); $$("[data-solo-setor]").forEach(el => { el.value = estadoApp.rascunho.setores[el.dataset.soloSetor].soloSensor || ""; }); }
     // A sessão só se sabe com a primeira resposta: redesenha os Ajustes se ela mudou (sem apagar o que está sendo editado).
     if (logadoAntes !== estadoApp.logado && !estadoApp.sujo) preencherSeAjustes();
     mostrarClima();
