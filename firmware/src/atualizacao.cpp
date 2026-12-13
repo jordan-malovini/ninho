@@ -234,7 +234,7 @@ void tarefa(void*) {
 void rotaComecar() {
   if (!comum::autorizado()) return;
   if (ocupado) return comum::erro(409, "já está atualizando");
-  if (!WiFi.isConnected()) return comum::erro(400, "o Ninho precisa do Wi-Fi da casa com internet");
+  if (!WiFi.isConnected()) return comum::erro(400, "o Ninho precisa do Wi-Fi com internet");
   JsonDocument doc;
   if (!comum::lerCorpo(doc)) return;
   if (!trava) trava = xSemaphoreCreateMutex();

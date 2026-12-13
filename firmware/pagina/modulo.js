@@ -1,7 +1,7 @@
 /* =====================================================================
    NINHO: junta todos os módulos num lugar só.
    O /api/estado do Ninho traz:
-     "rede":    [{i, tipo, host, nome, ip, visto, visto_ha, no_ar, estado}]  módulos do Wi-Fi da casa,
+     "rede":    [{i, tipo, host, nome, ip, visto, visto_ha, no_ar, estado}]  módulos do Wi-Fi,
                 com o /api/estado de cada um do jeito que ele mandou (Sabiá, Sabiá Lite, Bem-te-vi, João-de-Barro);
      "modulos": [{id, tipo, nome, visto, no_ar}]  módulos ouvidos pelo rádio, já resumidos em solo/clima/rega.
    Antes das guias, prepararEstado() monta:
