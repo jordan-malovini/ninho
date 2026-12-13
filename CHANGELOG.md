@@ -2,6 +2,10 @@
 
 ## [0.2] - em desenvolvimento
 
+### Atualizado (13/12/2026)
+- Base comum 0.3.0: o gráfico comum ganhou pontos soltos (um por leitura), troca de forma na Semana e no Mês,
+  séries só na dica e cartões que somem; a guia Clima ganhou o gráfico de raios (só aparece com detector).
+
 ### Corrigido (13/12/2026)
 - Guia Clima: tinha só o gráfico de temperatura. Agora tem os mesmos do Sabiá, com um seletor de período só
   (Dia, Semana, Mês): chuva em barras, temperatura máxima e mínima, umidade do ar, pressão, vento e rajada,
