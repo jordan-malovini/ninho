@@ -2,6 +2,19 @@
 
 ## [0.2] - em desenvolvimento
 
+### Mudado (13/12/2026): ajustes finos
+- Solo: cartões dos sensores dividem a linha (2 = meio a meio, até 5 por linha); gráfico com as linhas de limite
+  e os nomes na ponta, como no João-de-Barro (`limites()` no gráfico comum).
+- Clima: um gráfico por linha, de ponta a ponta (padrão da base comum) e gráfico de raios. O `/api/historico` de
+  `raio`, `raios` e `raio_min` é pedido na hora ao Bem-te-vi, que guarda cada raio. Gráficos: raios na lista.
+- Rega: o mesmo desenho do Painel do Sabiá Lite (destaque do setor regando, fila, cartões dos setores, Iniciar
+  programa) e pausa por chuva digitada (0 a 14 dias).
+- Ajustes de cada módulo: em vez do formulário montado pelo Ninho, a tela de Ajustes do próprio módulo, embutida.
+  Rota nova `/m/<n>/...` (acesso.cpp): repassa qualquer pedido ao módulo com a senha dele e devolve a resposta
+  inteira (inclusive a página compactada). Precisa da senha do Ninho (cabeçalho ou cookie `ninho_token`).
+  Continua dando para copiar os ajustes de um módulo para outro do mesmo tipo.
+- Base comum: a senha vale também pelo cookie `<chave>_token`; endereços relativos e `?embutido` na página.
+
 ### Adicionado (13/12/2026): clima do Bem-te-vi para o Sabiá Lite
 - A cada 5 min, se há estação com notícia de até 15 min (Bem-te-vi pelo Wi-Fi; senão, a última estação do rádio),
   o Ninho manda o clima a cada Sabiá Lite que tem senha guardada: `POST /api/comando {"acao":"climaNinho", ...}`.
