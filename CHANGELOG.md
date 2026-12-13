@@ -21,6 +21,8 @@
   Rota nova `/m/<n>/...` (acesso.cpp): repassa qualquer pedido ao módulo com a senha dele e devolve a resposta
   inteira (inclusive a página compactada). Precisa da senha do Ninho (cabeçalho ou cookie `ninho_token`).
   Continua dando para copiar os ajustes de um módulo para outro do mesmo tipo.
+- Ajustes › Configurar módulos: um cartão por módulo; tocar abre a tela só daquele módulo, que ocupa os Ajustes
+  ("‹ Ajustes" volta), em vez de grupos abrindo no meio dos outros.
 - Base comum: a senha vale também pelo cookie `<chave>_token`; endereços relativos e `?embutido` na página.
 
 ### Adicionado (13/12/2026): clima do Bem-te-vi para o Sabiá Lite
