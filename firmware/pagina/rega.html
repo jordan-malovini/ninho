@@ -1,5 +1,17 @@
-    <!-- REGA DO NINHO: todos os Sabiás (Wi-Fi) e Sabiás Lite (rádio) -->
+    <!-- REGA DO NINHO: um bloco por controlador (Sabiá e Sabiá Lite), no desenho do Painel do Sabiá Lite -->
     <section id="rega" class="pagina oculto">
-      <div id="regaControladores" style="display:flex;flex-direction:column;gap:12px"></div>
-      <p class="ajuda">Os comandos pedem a senha do Ninho e a do módulo guardada em Ajustes. O Sabiá continua regando sozinho pela agenda dele, mesmo se o Ninho desligar.</p>
+      <div id="regaControladores" style="display:flex;flex-direction:column;gap:28px"></div>
+      <p class="ajuda">Os comandos pedem a senha do Ninho e a do módulo guardada em Ajustes. Cada Sabiá continua regando sozinho pela agenda dele, mesmo se o Ninho desligar.</p>
+      <dialog id="dlgRegaLigar">
+        <h2 id="dlgRegaLigarTitulo">Ligar</h2>
+        <p class="suave pequeno" id="dlgRegaLigarInfo"></p>
+        <div class="campo"><label for="regaMinutos">Tempo</label><div class="unidade"><input type="number" id="regaMinutos" min="1" max="240" inputmode="numeric"><span>min</span></div></div>
+        <div class="acoes-dialogo"><button type="button" class="btn contorno" data-fechar>Cancelar</button><button type="button" class="btn" id="regaLigarOk">Ligar</button></div>
+      </dialog>
+      <dialog id="dlgRegaPrograma">
+        <h2>Iniciar agora</h2>
+        <p class="suave pequeno">Os setores do programa entram na fila e regam em sequência, com a bomba ligada do começo ao fim.</p>
+        <div id="regaProgramas" style="display:grid;gap:8px;margin-top:10px"></div>
+        <div class="acoes-dialogo"><button type="button" class="btn contorno" data-fechar>Cancelar</button></div>
+      </dialog>
     </section>

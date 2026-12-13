@@ -59,3 +59,42 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .ponto-mapa.arrastavel{cursor:grab}
 .ponto-mapa.arrastavel i{outline:2px dashed var(--destaque);outline-offset:2px}
 .erro-texto{color:var(--erro)}
+/* Rega: o mesmo desenho do Painel do Sabiá Lite (destaque, fila e cartões dos setores) */
+.controlador{display:flex;flex-direction:column;gap:14px}
+.destaque{background:var(--destaque);color:#fff;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.destaque .grande{font-size:20px;font-weight:600;margin:2px 0 0}
+.destaque .barra{height:8px;background:rgba(255,255,255,.3)}
+.destaque .barra>div{background:#fff}
+.destaque .acoes{display:flex;gap:8px}
+.destaque .acoes .btn{flex:1}
+.destaque.parado{background:var(--cartao);color:var(--texto)}
+.destaque .btn.claro{background:rgba(255,255,255,.35);color:#fff;border:0}
+.destaque .btn.contorno-branco{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
+.bomba{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18)}
+.bomba .ponto{width:8px;height:8px;border-radius:50%;background:#9BE3B5}
+.bomba.desligada .ponto{background:rgba(255,255,255,.5)}
+.fila{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.fila .item{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 4px 2px 10px}
+.fila .item button{border:0;background:transparent;color:#fff;width:28px;height:28px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer}
+@media (min-width:900px){
+  .destaque{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:18px 20px}
+  .destaque .info{flex:1 1 360px}
+  .destaque .acoes{flex:0 0 auto}
+  .destaque .acoes .btn{flex:none;padding:0 18px}
+  .destaque .fila{flex-basis:100%}
+}
+.setores{display:grid;gap:10px}
+@media (min-width:900px){.setores{grid-template-columns:1fr 1fr}}
+.cartao.setor{display:flex;align-items:center;gap:12px;border:2px solid transparent}
+.cartao.setor.regando{border-color:var(--destaque)}
+.cartao.setor.inativo{opacity:.6}
+.setor .corpo{flex:1;min-width:0}
+.setor .nome{font-weight:600;font-size:15px;margin:0}
+.setor .situacao{font-size:12px;color:var(--suave);margin:2px 0 0}
+.setor.regando .situacao{color:var(--destaque-escuro)}
+.setor .btn{width:auto;flex:none;padding:0 16px}
+.pequeno-btn{width:auto;min-height:36px;padding:0 12px;font-size:13px}
+.pausa-chuva{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pausa-chuva>div:first-child{flex:1 1 220px}
+.pausa-chuva .campo{width:140px}
+.pausa-chuva .btn{width:auto;padding:0 18px}

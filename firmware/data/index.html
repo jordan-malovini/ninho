@@ -240,6 +240,45 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .ponto-mapa.arrastavel{cursor:grab}
 .ponto-mapa.arrastavel i{outline:2px dashed var(--destaque);outline-offset:2px}
 .erro-texto{color:var(--erro)}
+/* Rega: o mesmo desenho do Painel do Sabiá Lite (destaque, fila e cartões dos setores) */
+.controlador{display:flex;flex-direction:column;gap:14px}
+.destaque{background:var(--destaque);color:#fff;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.destaque .grande{font-size:20px;font-weight:600;margin:2px 0 0}
+.destaque .barra{height:8px;background:rgba(255,255,255,.3)}
+.destaque .barra>div{background:#fff}
+.destaque .acoes{display:flex;gap:8px}
+.destaque .acoes .btn{flex:1}
+.destaque.parado{background:var(--cartao);color:var(--texto)}
+.destaque .btn.claro{background:rgba(255,255,255,.35);color:#fff;border:0}
+.destaque .btn.contorno-branco{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
+.bomba{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18)}
+.bomba .ponto{width:8px;height:8px;border-radius:50%;background:#9BE3B5}
+.bomba.desligada .ponto{background:rgba(255,255,255,.5)}
+.fila{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.fila .item{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 4px 2px 10px}
+.fila .item button{border:0;background:transparent;color:#fff;width:28px;height:28px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer}
+@media (min-width:900px){
+  .destaque{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:18px 20px}
+  .destaque .info{flex:1 1 360px}
+  .destaque .acoes{flex:0 0 auto}
+  .destaque .acoes .btn{flex:none;padding:0 18px}
+  .destaque .fila{flex-basis:100%}
+}
+.setores{display:grid;gap:10px}
+@media (min-width:900px){.setores{grid-template-columns:1fr 1fr}}
+.cartao.setor{display:flex;align-items:center;gap:12px;border:2px solid transparent}
+.cartao.setor.regando{border-color:var(--destaque)}
+.cartao.setor.inativo{opacity:.6}
+.setor .corpo{flex:1;min-width:0}
+.setor .nome{font-weight:600;font-size:15px;margin:0}
+.setor .situacao{font-size:12px;color:var(--suave);margin:2px 0 0}
+.setor.regando .situacao{color:var(--destaque-escuro)}
+.setor .btn{width:auto;flex:none;padding:0 16px}
+.pequeno-btn{width:auto;min-height:36px;padding:0 12px;font-size:13px}
+.pausa-chuva{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pausa-chuva>div:first-child{flex:1 1 220px}
+.pausa-chuva .campo{width:140px}
+.pausa-chuva .btn{width:auto;padding:0 18px}
 
 </style>
 </head>
@@ -312,10 +351,22 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
     </section>
 
 
-    <!-- REGA DO NINHO: todos os Sabiás (Wi-Fi) e Sabiás Lite (rádio) -->
+    <!-- REGA DO NINHO: um bloco por controlador (Sabiá e Sabiá Lite), no desenho do Painel do Sabiá Lite -->
     <section id="rega" class="pagina oculto">
-      <div id="regaControladores" style="display:flex;flex-direction:column;gap:12px"></div>
-      <p class="ajuda">Os comandos pedem a senha do Ninho e a do módulo guardada em Ajustes. O Sabiá continua regando sozinho pela agenda dele, mesmo se o Ninho desligar.</p>
+      <div id="regaControladores" style="display:flex;flex-direction:column;gap:28px"></div>
+      <p class="ajuda">Os comandos pedem a senha do Ninho e a do módulo guardada em Ajustes. Cada Sabiá continua regando sozinho pela agenda dele, mesmo se o Ninho desligar.</p>
+      <dialog id="dlgRegaLigar">
+        <h2 id="dlgRegaLigarTitulo">Ligar</h2>
+        <p class="suave pequeno" id="dlgRegaLigarInfo"></p>
+        <div class="campo"><label for="regaMinutos">Tempo</label><div class="unidade"><input type="number" id="regaMinutos" min="1" max="240" inputmode="numeric"><span>min</span></div></div>
+        <div class="acoes-dialogo"><button type="button" class="btn contorno" data-fechar>Cancelar</button><button type="button" class="btn" id="regaLigarOk">Ligar</button></div>
+      </dialog>
+      <dialog id="dlgRegaPrograma">
+        <h2>Iniciar agora</h2>
+        <p class="suave pequeno">Os setores do programa entram na fila e regam em sequência, com a bomba ligada do começo ao fim.</p>
+        <div id="regaProgramas" style="display:grid;gap:8px;margin-top:10px"></div>
+        <div class="acoes-dialogo"><button type="button" class="btn contorno" data-fechar>Cancelar</button></div>
+      </dialog>
     </section>
 
 
@@ -1460,95 +1511,183 @@ function criarGraficos(id, defs, op = {}) {
 })();
 
 
-/* Guia REGA do Ninho: um cartão por controlador.
-   - Sabiá e Sabiá Lite no Wi-Fi: e.regas (modulo.js), comandos pelo Ninho em POST /api/comando do módulo
-     (ligar, parar, pular, pararTudo, programa, chuva, retomar, cancelarRetomada: docs/api.md do Sabiá).
-   - Sabiá Lite só no rádio: e.regaRadio, ordens curtas por POST /api/rega/radio (o Ninho manda pelo ESP-NOW).
-   Os nomes dos setores vêm do /api/config de cada Sabiá (lido uma vez). */
+/* Guia REGA do Ninho: um bloco por controlador, no MESMO desenho do Painel do Sabiá Lite
+   (destaque do setor regando, fila, cartões dos setores e "Iniciar programa"), sem os
+   números do clima. Os dados continuam vindo de cada Sabiá.
+   - Sabiá e Sabiá Lite no Wi-Fi: o /api/estado do próprio módulo (m.e), comandos pelo Ninho em
+     POST /api/comando do módulo (ligar, parar, pular, pararTudo, programa, chuva, retomar,
+     cancelarRetomada: docs/api.md do Sabiá).
+   - Sabiá Lite só no rádio: e.regaRadio, ordens curtas por POST /api/rega/radio (ESP-NOW).
+   Nome, tipo e tempo de cada setor vêm do /api/config de cada Sabiá (lido uma vez por minuto, no máximo). */
 (() => {
-  const minutos = {};       // minutos escolhidos em cada cartão
-  const lendoNomes = {};    // i -> hora da última tentativa
+  const lendoNomes = {};  // i -> hora da última tentativa
   const caixa = $("regaControladores");
+  const FASES = {abrindo: "Abrindo a válvula", regando: "Regando agora", fechando: "Fechando a válvula", pausa: "Pausa entre setores"};
+  const LETRAS = "ABC";
+  const minutos = s => Math.max(0, Math.ceil((s || 0) / 60));
+  let alvo = null;  // {chave, setor} do diálogo Ligar, ou {chave} do diálogo Programa
 
   async function lerNomes(m) {
     if (setoresDoSabia[m.i] || Date.now() - (lendoNomes[m.i] || 0) < 60000) return;
     lendoNomes[m.i] = Date.now();
     try {
       const c = await pedirModulo(m.i, "GET", "/api/config");
-      if (c && Array.isArray(c.setores)) { setoresDoSabia[m.i] = c.setores.map(s => ({nome: s.nome, ativo: s.ativo, duracaoMin: s.duracaoMin})); atualizar(); }
+      if (c && Array.isArray(c.setores)) {
+        setoresDoSabia[m.i] = c.setores.map(s => ({nome: s.nome, ativo: s.ativo, duracaoMin: s.duracaoMin, tipo: s.tipo}));
+        atualizar();
+      }
     } catch (e) {}
   }
 
-  function situacao(r) {
+  // Tudo no formato do /api/estado do Sabiá, para desenhar igual. O rádio manda menos coisa.
+  function doWifi(m) {
+    const x = m.e, cfg = setoresDoSabia[m.i] || [];
+    return {chave: "w" + m.i, nome: m.nome, wifi: true, atual: x.atual || null, fila: x.fila || [], proximaRega: x.proximaRega || null,
+      retomada: x.retomada || null, pausaChuvaDias: x.pausaChuvaDias || 0, adiandoPorChuva: !!x.adiandoPorChuva,
+      setores: (x.setores || []).map((s, k) => ({n: k + 1, nome: (cfg[k] && cfg[k].nome) || "Setor " + (k + 1), tipo: cfg[k] && cfg[k].tipo,
+        ativo: !(cfg[k] && cfg[k].ativo === false), duracaoMin: cfg[k] ? cfg[k].duracaoMin : 10, proxima: s.proxima, adiadoAte: s.adiadoAte}))};
+  }
+  function doRadio(r) {
     const ligado = r.setores.find(s => s.ligado);
-    if (ligado) return `Regando <b>${texto(ligado.nome)}</b> · faltam ${Math.ceil(ligado.restante_s / 60)} min${r.fase && r.fase !== "regando" ? " (" + texto(r.fase) + ")" : ""}`;
-    if (r.retomada) return `Faltou energia: retoma em ${Math.ceil((r.retomada.faltamS || 0) / 60)} min`;
-    if (r.pausa_chuva_dias) return `Pausa por chuva: ${r.pausa_chuva_dias} ${r.pausa_chuva_dias > 1 ? "dias" : "dia"}`;
-    if (r.adiando_chuva) return "Choveu: as regas automáticas estão sendo puladas";
-    return "Parado" + (r.proxima ? ` · próxima rega: ${texto(r.proxima)}` : "");
+    return {chave: "r" + r.id, nome: "Sabiá Lite " + r.id + " (rádio)", wifi: false, pausaChuvaDias: r.pausa_chuva_dias || 0,
+      atual: ligado ? {setor: ligado.n, fase: "regando", restanteS: ligado.restante_s, duracaoS: 0, bomba: r.bomba} : null,
+      fila: (r.fila || []).map(n => ({setor: n})), proximaRega: null, retomada: null,
+      setores: r.setores.map(s => ({n: s.n, nome: s.nome, ativo: true, duracaoMin: 10}))};
   }
 
-  function cartao(r, chave, nome, sabia) {
-    const setores = r.setores.filter(s => s.ativo !== false);
-    const min = minutos[chave] || 10;
-    return `<div class="cartao" data-chave="${chave}">
-      <div class="linha" style="margin-bottom:6px"><h3 class="titulo-secao">${texto(nome)}</h3><span class="chip${r.bomba ? "" : " alerta"}">Bomba ${r.bomba ? "ligada" : "desligada"}</span></div>
-      <p style="margin:0 0 10px">${situacao(r)}</p>
-      <div class="lista">${setores.map(s => `<div class="item">
-        <span><b>${s.n}</b> · ${texto(s.nome)}${s.saldo_pct != null ? ` <span class="suave pequeno">· solo ${num(s.saldo_pct)}%</span>` : ""}</span>
-        <span class="acoes-item"><span class="${s.ligado ? "" : "suave"} pequeno" style="align-self:center">${s.ligado ? "regando" : (r.fila || []).includes(s.n) ? "na fila" : "parado"}</span>
-          ${s.ligado || (r.fila || []).includes(s.n) ? `<button type="button" class="btn contorno" data-acao="parar" data-setor="${s.n}">Parar</button>`
-            : `<button type="button" class="btn contorno" data-acao="ligar" data-setor="${s.n}">Ligar</button>`}</span></div>`).join("")}</div>
-      <div class="campos" style="margin-top:12px">
-        <div class="duas">
-          <div class="campo"><label>Tempo ao ligar</label><div class="unidade"><input type="number" min="1" max="240" value="${min}" data-minutos inputmode="numeric"><span>min</span></div></div>
-          <div class="campo"><label>Pausa por chuva</label><select data-dias>${[0, 1, 2, 3, 5, 7].map(d => `<option value="${d}"${d === (r.pausa_chuva_dias || 0) ? " selected" : ""}>${d ? d + (d > 1 ? " dias" : " dia") : "sem pausa"}</option>`).join("")}</select></div>
+  const nomeSetor = (c, n) => (c.setores[n - 1] || {}).nome || "Setor " + n;
+  const tipoSetor = (c, n) => ({aspersao: "Aspersão", gotejo: "Gotejo"})[(c.setores[n - 1] || {}).tipo] || "";
+
+  function destaque(c) {
+    const a = c.atual;
+    if (!a) {
+      const r = c.retomada;
+      if (r) {
+        const mm = Math.floor(r.faltamS / 60), ss = String(r.faltamS % 60).padStart(2, "0");
+        return `<section class="destaque parado"><div class="info"><p class="suave pequeno">A energia voltou</p>
+          <p class="grande">Retomando ${texto(nomeSetor(c, r.setor))}${r.setores > 1 ? ` e mais ${r.setores - 1}` : ""} em ${mm}:${ss}</p>
+          <div class="acoes" style="margin-top:10px"><button type="button" class="btn" data-acao="retomar">Retomar agora</button>
+          <button type="button" class="btn contorno" data-acao="cancelarRetomada">Cancelar</button></div></div></section>`;
+      }
+      const p = c.proximaRega;
+      return `<section class="destaque parado"><div class="info"><p class="suave pequeno">Nada regando</p>
+        <p class="grande">${p ? `Próxima: programa ${texto(p.programa)}, ${texto(p.quando)} às ${texto(p.hora)}` : c.wifi ? "Nenhuma rega agendada" : "Parado"}</p>
+        ${c.pausaChuvaDias ? `<p class="suave pequeno" style="margin-top:4px">Regas em pausa por chuva: ${c.pausaChuvaDias} ${c.pausaChuvaDias === 1 ? "dia" : "dias"}</p>` : ""}
+        ${c.adiandoPorChuva ? `<p class="suave pequeno" style="margin-top:4px">Choveu: as regas automáticas estão adiadas</p>` : ""}</div></section>`;
+    }
+    const feito = a.duracaoS ? Math.round(100 * (a.duracaoS - a.restanteS) / a.duracaoS) : 0;
+    const fila = c.fila.length
+      ? `<div class="fila"><span>A seguir:</span>${c.fila.map(p => `<span class="item">${texto(nomeSetor(c, p.setor))}${p.duracaoS ? " · " + minutos(p.duracaoS) + " min" : ""}
+          <button type="button" aria-label="Tirar da fila" data-acao="parar" data-setor="${p.setor}">×</button></span>`).join("")}</div>`
+      : `<div class="fila"><span style="opacity:.8">Fila vazia</span></div>`;
+    return `<section class="destaque">
+      <div class="info">
+        <p class="pequeno">${FASES[a.fase] || texto(a.fase)}</p>
+        <p class="grande" style="margin:2px 0 8px">${texto(nomeSetor(c, a.setor))}${tipoSetor(c, a.setor) ? " · " + tipoSetor(c, a.setor) : ""}</p>
+        ${a.duracaoS ? `<div class="barra"><div style="width:${feito}%"></div></div>` : ""}
+        <div class="linha" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <p style="font-size:13px;margin:0">Faltam ${minutos(a.restanteS)} min${a.duracaoS ? ` de ${minutos(a.duracaoS)} min` : ""}</p>
+          <span class="bomba${a.bomba ? "" : " desligada"}"><span class="ponto"></span>Bomba ${a.bomba ? "ligada" : "desligada"}</span>
         </div>
-        <div class="downloads">
-          ${sabia ? `<button type="button" class="btn contorno" data-acao="pular">Pular setor</button>` : ""}
-          ${[0, 1, 2].map(p => `<button type="button" class="btn contorno" data-acao="programa" data-programa="${p}">Rodar programa ${"ABC"[p]}</button>`).join("")}
-          ${r.retomada ? `<button type="button" class="btn" data-acao="retomar">Retomar agora</button><button type="button" class="btn contorno" data-acao="cancelarRetomada">Não retomar</button>` : ""}
-          <button type="button" class="btn perigo" data-acao="pararTudo">Parar tudo</button>
-        </div>
-        ${sabia ? "" : `<p class="ajuda">Pelo rádio: a ordem vale por 2 minutos. Confira aqui se o Sabiá Lite obedeceu.</p>`}
+      </div>
+      <div class="acoes">
+        ${c.wifi ? `<button type="button" class="btn claro" data-acao="pular">Pular setor</button>` : ""}
+        <button type="button" class="btn contorno-branco" data-acao="pararTudo">Parar tudo</button>
+      </div>
+      ${fila}
+    </section>`;
+  }
+
+  function setores(c) {
+    const ocupado = !!c.atual;
+    return c.setores.map(s => {
+      const regando = c.atual && c.atual.setor === s.n, naFila = c.fila.some(p => p.setor === s.n);
+      let situacao = s.adiadoAte ? `Rega adiada por chuva até ${texto(s.adiadoAte)}` : s.proxima ? `Próxima: ${texto(s.proxima)}` : "";  // o Sabiá não manda a próxima de cada setor: sem ela, nada
+      if (!s.ativo) situacao = "Desativado";
+      if (naFila) situacao = "Na fila";
+      if (regando) situacao = `${FASES[c.atual.fase] || "Regando"} · faltam ${minutos(c.atual.restanteS)} min`;
+      const botao = regando || naFila
+        ? `<button type="button" class="btn contorno" data-acao="parar" data-setor="${s.n}">${regando ? "Parar" : "Tirar"}</button>`
+        : `<button type="button" class="btn" data-acao="ligar" data-setor="${s.n}" ${s.ativo ? "" : "disabled"}>${ocupado ? "Pôr na fila" : "Ligar"}</button>`;
+      return `<div class="cartao setor${regando ? " regando" : ""}${s.ativo ? "" : " inativo"}">
+        <div class="corpo"><p class="nome">${texto(s.nome)}${s.tipo ? " · " + (s.tipo === "aspersao" ? "Aspersão" : "Gotejo") : ""}</p>
+        <p class="situacao">${situacao || "&nbsp;"}</p></div>${botao}</div>`;
+    }).join("");
+  }
+
+  function bloco(c) {
+    return `<div class="controlador" data-chave="${c.chave}">
+      <h2 class="titulo-secao" style="font-size:18px">${texto(c.nome)}</h2>
+      ${destaque(c)}
+      <div class="linha"><h3 class="titulo-secao">Setores</h3>
+        <button type="button" class="btn contorno pequeno-btn" data-acao="abrirPrograma">Iniciar programa</button></div>
+      <div class="setores">${setores(c)}</div>
+      <div class="cartao pausa-chuva">
+        <div><b>Pausa por chuva</b><p class="suave pequeno" style="margin:2px 0 0">${c.pausaChuvaDias ? `Em pausa: ${c.pausaChuvaDias} ${c.pausaChuvaDias === 1 ? "dia" : "dias"}. Para cancelar, ponha 0.` : "A agenda não roda pelos dias escolhidos (de 0 a 14)."}</p></div>
+        <div class="campo"><div class="unidade"><input type="number" min="0" max="14" step="1" value="${c.pausaChuvaDias || ""}" placeholder="0" data-dias inputmode="numeric" aria-label="Dias de pausa"><span>dias</span></div></div>
+        <button type="button" class="btn contorno" data-acao="chuva">${c.pausaChuvaDias ? "Mudar" : "Pausar"}</button>
       </div>
     </div>`;
   }
 
+  let controladores = [];
   registrarGuia("rega", {
     estado(e) {
-      if (caixa.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") return;  // a pessoa está escolhendo
-      const regas = e.regas || [];
-      regas.forEach(r => lerNomes(r.modulo));
-      let html = regas.map(r => cartao(r, "w" + r.modulo.i, r.modulo.nome, true)).join("");
-      if (e.regaRadio) html += cartao(e.regaRadio, "r" + e.regaRadio.id, "Sabiá Lite " + e.regaRadio.id + " (rádio)", false);
-      caixa.innerHTML = html || `<div class="cartao"><p class="suave">Nenhum controlador de rega ainda.</p></div>`;
+      if (caixa.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;  // a pessoa está digitando
+      const doWifiLista = (e.todos || []).filter(m => (m.tipo === "sabia" || m.tipo === "sabialite") && m.e && m.e.setores);
+      doWifiLista.forEach(lerNomes);
+      controladores = doWifiLista.map(doWifi);
+      if (e.regaRadio) controladores.push(doRadio(e.regaRadio));
+      caixa.innerHTML = controladores.map(bloco).join("") || `<div class="cartao"><p class="suave">Nenhum controlador de rega ainda.</p></div>`;
     }
   });
 
-  caixa.addEventListener("input", ev => {
-    const c = ev.target.closest("[data-chave]");
-    if (c && ev.target.dataset.minutos !== undefined) minutos[c.dataset.chave] = Number(ev.target.value);
-  });
-  caixa.addEventListener("change", ev => {
-    if (ev.target.dataset.dias === undefined) return;
-    const c = ev.target.closest("[data-chave]");
-    mandar(c.dataset.chave, {acao: "chuva", dias: Number(ev.target.value)}, Number(ev.target.value) ? "Pausa por chuva ligada." : "Pausa por chuva cancelada.");
-  });
   caixa.addEventListener("click", ev => {
     const b = ev.target.closest("button[data-acao]");
     if (!b) return;
-    const chave = b.closest("[data-chave]").dataset.chave, acao = b.dataset.acao;
+    const caixaC = b.closest("[data-chave]"), chave = caixaC.dataset.chave, acao = b.dataset.acao;
+    const c = controladores.find(x => x.chave === chave);
+    const setor = Number(b.dataset.setor);
+    if (acao === "ligar") {
+      alvo = {chave, setor};
+      const s = c.setores[setor - 1];
+      $("dlgRegaLigarTitulo").textContent = (c.atual ? "Pôr na fila: " : "Ligar: ") + s.nome;
+      $("dlgRegaLigarInfo").textContent = c.atual ? "Outro setor está regando. Este entra no fim da fila." : c.nome;
+      $("regaMinutos").value = s.duracaoMin || 10;
+      $("regaLigarOk").textContent = c.atual ? "Pôr na fila" : "Ligar";
+      return $("dlgRegaLigar").showModal();
+    }
+    if (acao === "abrirPrograma") {
+      alvo = {chave};
+      $("regaProgramas").innerHTML = [0, 1, 2].map(p => `<button type="button" class="btn contorno" data-programa="${p}">Programa ${LETRAS[p]}</button>`).join("");
+      return $("dlgRegaPrograma").showModal();
+    }
+    if (acao === "chuva") {
+      const dias = Number(caixaC.querySelector("[data-dias]").value || 0);
+      if (!Number.isInteger(dias) || dias < 0 || dias > 14) return toast("A pausa vai de 0 a 14 dias.");
+      return mandar(chave, {acao: "chuva", dias}, dias ? `Regas em pausa por ${dias} ${dias === 1 ? "dia" : "dias"}.` : "Pausa por chuva cancelada.");
+    }
     const corpo = {acao};
-    if (b.dataset.setor) corpo.setor = Number(b.dataset.setor);
-    if (b.dataset.programa) corpo.programa = Number(b.dataset.programa);
-    if (acao === "ligar") corpo.minutos = minutos[chave] || 10;
-    const ok = {ligar: "Setor " + corpo.setor + " na fila.", parar: "Setor parado.", pular: "Pulou para o próximo.", programa: "Programa na fila.",
-      retomar: "Retomando a rega.", cancelarRetomada: "A rega não será retomada.", pararTudo: "Rega parada."}[acao];
+    if (setor) corpo.setor = setor;
+    const ok = {parar: "Setor parado.", pular: "Pulou para o próximo.", retomar: "Retomando a rega.", cancelarRetomada: "A rega não será retomada.", pararTudo: "Rega parada."}[acao];
     if (acao === "pararTudo") confirmar("Parar toda a rega?", "Os setores e a bomba desligam e a fila é apagada.", "Parar", () => mandar(chave, corpo, ok));
-    else if (acao === "programa") confirmar("Rodar o programa " + "ABC"[corpo.programa] + " agora?", "Os setores do programa entram na fila com os tempos dele.", "Rodar", () => mandar(chave, corpo, ok));
     else mandar(chave, corpo, ok);
   });
+
+  $("regaLigarOk").onclick = () => {
+    const min = Number($("regaMinutos").value);
+    if (!(min >= 1 && min <= 240)) return toast("O tempo vai de 1 a 240 min.");
+    $("dlgRegaLigar").close();
+    mandar(alvo.chave, {acao: "ligar", setor: alvo.setor, minutos: Math.round(min)}, "Setor " + alvo.setor + " na fila.");
+  };
+  $("regaProgramas").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-programa]");
+    if (!b) return;
+    $("dlgRegaPrograma").close();
+    mandar(alvo.chave, {acao: "programa", programa: Number(b.dataset.programa)}, "Programa " + LETRAS[b.dataset.programa] + " na fila.");
+  });
+  for (const d of [$("dlgRegaLigar"), $("dlgRegaPrograma")])
+    d.addEventListener("click", ev => { if (ev.target.hasAttribute("data-fechar")) d.close(); });
 
   async function mandar(chave, corpo, ok) {
     if (!token) return toast("Entre em Ajustes com a senha do Ninho primeiro.");
