@@ -40,6 +40,8 @@ static void aoReceber(const esp_now_recv_info_t*, const uint8_t* dados, int tama
   filaEntra = proximo;
 }
 
+static void responderAoSensor(uint16_t id);  // logo abaixo de enviarOrdem
+
 // Uma mensagem de rádio (ESP-NOW ou LoRa): ajustes em pedaços, ou leitura de um módulo.
 static ninho::Recebida tratarRadio(const uint8_t* m, size_t n) {
   if (ninho::ajustesRadioReceber(m, n)) return ninho::Recebida::Nova;
@@ -47,6 +49,8 @@ static ninho::Recebida tratarRadio(const uint8_t* m, size_t n) {
   comum::Cabecalho c;
   if (r == ninho::Recebida::Nova && comum::lerCabecalho(m, n, c))
     if (const ninho::Modulo* mod = central.procurar(c.id, c.tipo)) ninho::ajustesRadioNoticia(*mod);
+  // O João-de-Barro escuta 1,5 s depois de mandar: responde já com a hora e a leitura antes da rega
+  if (r == ninho::Recebida::Nova && c.tipo == comum::TipoMensagem::Solo) responderAoSensor(c.id);
   return r;
 }
 
@@ -147,6 +151,35 @@ static bool enviarOrdem(const comum::DadosOrdem& d) {
   }
   ok |= ninho::loraEnviar(m, sizeof(m));  // e pelo LoRa, para quem está longe
   return ok;
+}
+
+// O nome de um João-de-Barro do rádio: o da lista do Ninho (o que a pessoa deu) ou "Sensor <id>"
+static void nomeDoSensorRadio(uint16_t id, char* nome, size_t tamanho) {
+  snprintf(nome, tamanho, "Sensor %u", id);
+  const int k = ninho::moduloDoRadio(ninho::TipoModulo::JoaoDeBarro, id);
+  ninho::ModuloRede r;
+  uint32_t vistoHa;
+  if (k >= 0 && ninho::moduloCopia(k, r, vistoHa) && r.nome[0]) snprintf(nome, tamanho, "%s", r.nome);
+}
+
+static void responderAoSensor(uint16_t id) {
+  if (!comum::horaValida()) return;
+  comum::DadosOrdem h{};
+  h.para = id;
+  h.pedido = comum::Pedido::Hora;
+  h.prazo_min = 1;
+  h.hora = comum::agora();
+  enviarOrdem(h);
+  char nome[ninho::TAMANHO_NOME];
+  nomeDoSensorRadio(id, nome, sizeof(nome));
+  if (const uint32_t quando = ninho::acessoLeituraPedida(nome)) {
+    comum::DadosOrdem l{};
+    l.para = id;
+    l.pedido = comum::Pedido::LerAs;
+    l.prazo_min = 1;
+    l.hora = quando;
+    enviarOrdem(l);
+  }
 }
 
 // POST /api/rega/radio {id, acao: "ligar"|"parar"|"pararTudo"|"programa"|"chuva", setor, minutos, programa, dias}
@@ -261,11 +294,7 @@ static void soloDoRadio() {
     if (m->tipo != comum::TipoMensagem::Solo || !central.noAr(*m, agora, 3 * 3600)) continue;
     JsonObject s = lista.add<JsonObject>();
     char nome[ninho::TAMANHO_NOME];
-    snprintf(nome, sizeof(nome), "Sensor %u", m->id);
-    const int k = ninho::moduloDoRadio(ninho::TipoModulo::JoaoDeBarro, m->id);
-    ninho::ModuloRede r;
-    uint32_t vistoHa;
-    if (k >= 0 && ninho::moduloCopia(k, r, vistoHa) && r.nome[0]) snprintf(nome, sizeof(nome), "%s", r.nome);
+    nomeDoSensorRadio(m->id, nome, sizeof(nome));
     s["nome"] = nome;
     s["umidade"] = m->solo.umidade1_x10 / 10.0f;
     s["idade_s"] = agora > m->medidoEm ? agora - m->medidoEm : 0;
