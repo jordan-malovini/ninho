@@ -244,9 +244,38 @@ static void climaDoRadio() {
   ninho::acessoClimaDoRadio(c);
 }
 
+// Os João-de-Barro que falam pelo rádio, para o Ninho repassar aos Sabiá Lite junto com o clima.
+// O nome é o da lista do Ninho (o que a pessoa deu), ou "Sensor <id>".
+static void soloDoRadio() {
+  static uint32_t ultimo = 0;
+  if (millis() - ultimo < 60000) return;
+  ultimo = millis();
+  const uint32_t agora = comum::agora();
+  JsonDocument d;
+  JsonArray lista = d.to<JsonArray>();
+  for (size_t i = 0; i < central.quantos(); i++) {
+    const ninho::Modulo* m = central.modulo(i);
+    if (m->tipo != comum::TipoMensagem::Solo || !central.noAr(*m, agora, 3 * 3600)) continue;
+    JsonObject s = lista.add<JsonObject>();
+    char nome[ninho::TAMANHO_NOME];
+    snprintf(nome, sizeof(nome), "Sensor %u", m->id);
+    const int k = ninho::moduloDoRadio(ninho::TipoModulo::JoaoDeBarro, m->id);
+    ninho::ModuloRede r;
+    uint32_t vistoHa;
+    if (k >= 0 && ninho::moduloCopia(k, r, vistoHa) && r.nome[0]) snprintf(nome, sizeof(nome), "%s", r.nome);
+    s["nome"] = nome;
+    s["umidade"] = m->solo.umidade1_x10 / 10.0f;
+    s["idade_s"] = agora > m->medidoEm ? agora - m->medidoEm : 0;
+  }
+  String texto;
+  serializeJson(d, texto);
+  ninho::acessoSoloDoRadio(texto);
+}
+
 void loop() {
   comum::atender();
   climaDoRadio();
+  soloDoRadio();
   ninho::ajustesRadioTick();
   ninho::registroTick();
   ninho::loraAtender([](const uint8_t* m, size_t n) {

@@ -422,7 +422,123 @@ void acessoClimaDoRadio(const ClimaRepasse& c) {
   climaRadioMs = millis() == 0 ? 1 : millis();
 }
 
+namespace {
+String soloRadio = "[]";
+}
+
+void acessoSoloDoRadio(const String& lista) {
+  Travado t;
+  soloRadio = lista;
+}
+
+// A umidade de todos os João-de-Barro (Wi-Fi e rádio) para os Sabiá Lite: {acao:"soloNinho", sensores:[...]}.
+// Cada setor do Sabiá Lite escolhe o seu pelo nome (Ajustes > Setores > Sensor de solo).
+static void repassarSolo() {
+  JsonDocument d;
+  d["acao"] = "soloNinho";
+  JsonArray sensores = d["sensores"].to<JsonArray>();
+  const uint32_t agora = comum::agora();
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::JoaoDeBarro || m.ip == 0) continue;
+    const String bruto = moduloEstadoBruto(i);
+    JsonDocument e;
+    if (!bruto.length() || deserializeJson(e, bruto)) continue;
+    JsonVariantConst l = e["leitura"];
+    if (l["umidade"].isNull()) continue;
+    JsonObject s = sensores.add<JsonObject>();
+    s["nome"] = m.nome[0] ? m.nome : (e["nome"] | m.host);
+    s["umidade"] = l["umidade"].as<float>();
+    const uint32_t tempo = l["tempo"] | 0UL;
+    s["idade_s"] = tempo && agora > tempo ? agora - tempo : 0;
+    JsonVariantConst lim = e["limites"];
+    if (!lim.isNull()) {
+      s["encharcado"] = lim["encharcado"];
+      s["atencao"] = lim["atencao"];
+      s["critico"] = lim["critico"];
+    }
+  }
+  {
+    Travado t;
+    JsonDocument r;
+    if (!deserializeJson(r, soloRadio))
+      for (JsonVariantConst v : r.as<JsonArrayConst>()) sensores.add(v);
+  }
+  if (!sensores.size()) return;
+  String corpo;
+  serializeJson(d, corpo);
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::SabiaLite || !acessoTemSenha(i)) continue;
+    const Resposta r = acessoPedir(i, "POST", "/api/comando", corpo);
+    Serial.printf("[ninho] solo -> Sabia Lite %u: %d\n", static_cast<unsigned>(i), r.codigo);
+  }
+}
+
+// Pedidos de leitura antes das regas: cada Sabiá Lite diz em quantos minutos começa o próximo setor de cada
+// sensor (sistema.soloPedidos). O João-de-Barro com Wi-Fi recebe na hora (/api/acordar, 5 min antes);
+// o do rádio recebe quando der notícia (acessoLeituraPedida).
+namespace {
+struct PedidoSolo { char nome[32]; uint32_t em; };
+PedidoSolo pedidosSolo[8];
+}
+
+uint32_t acessoLeituraPedida(const char* nome) {
+  Travado t;
+  for (const auto& p : pedidosSolo) if (p.nome[0] && strcmp(p.nome, nome) == 0) return p.em;
+  return 0;
+}
+
+static void pedirLeiturasAntesDaRega() {
+  const uint32_t agora = comum::agora();
+  if (!comum::horaValida()) return;
+  PedidoSolo novos[8] = {};
+  uint8_t n = 0;
+  for (size_t i = 0; i < MAX_REDE && n < 8; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::SabiaLite) continue;
+    const String bruto = moduloEstadoBruto(i);
+    JsonDocument filtro, e;
+    filtro["sistema"]["soloPedidos"] = true;
+    if (!bruto.length() || deserializeJson(e, bruto, DeserializationOption::Filter(filtro))) continue;
+    for (JsonVariantConst p : e["sistema"]["soloPedidos"].as<JsonArrayConst>()) {
+      const char* nome = p["nome"] | "";
+      const uint32_t emMin = p["em_min"] | 0UL;
+      if (!nome[0] || emMin < 6 || n >= 8) continue;  // menos de 6 min: não dá tempo
+      snprintf(novos[n].nome, sizeof(novos[n].nome), "%s", nome);
+      novos[n].em = agora + emMin * 60UL - 5UL * 60UL;
+      n++;
+    }
+  }
+  {
+    Travado t;
+    memcpy(pedidosSolo, novos, sizeof(novos));
+  }
+  for (uint8_t k = 0; k < n; k++) {
+    for (size_t i = 0; i < MAX_REDE; i++) {
+      ModuloRede m;
+      uint32_t vistoHa;
+      if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::JoaoDeBarro || m.ip == 0 || vistoHa > 600 || !acessoTemSenha(i)) continue;
+      const String bruto = moduloEstadoBruto(i);
+      JsonDocument filtro, e;
+      filtro["nome"] = true;
+      filtro["proxima_extra"] = true;
+      if (!bruto.length() || deserializeJson(e, bruto, DeserializationOption::Filter(filtro))) continue;
+      const char* nome = m.nome[0] ? m.nome : (e["nome"] | m.host);
+      if (strcmp(nome, novos[k].nome) != 0 || (e["proxima_extra"] | 0UL) == novos[k].em) continue;
+      String corpo = String("{\"em\":[") + novos[k].em + "]}";
+      const Resposta r = acessoPedir(i, "POST", "/api/acordar", corpo);
+      Serial.printf("[ninho] leitura antes da rega -> %s: %d\n", nome, r.codigo);
+    }
+  }
+}
+
 void acessoRepassarClima() {
+  repassarSolo();
+  pedirLeiturasAntesDaRega();
   ClimaRepasse c;
   bool tem = climaDoWifi(c);  // o do Wi-Fi tem mais medidas
   if (!tem) {
