@@ -47,6 +47,8 @@ struct ClimaRepasse {  // NAN = sem leitura
   float temperatura = NAN, umidade = NAN, pressao = NAN, chuvaHojeMm = NAN, ventoMs = NAN, rajadaMs = NAN;
 };
 void acessoClimaDoRadio(const ClimaRepasse& c);  // a última estação que falou pelo rádio (loop principal)
-void acessoRepassarClima();                       // manda o clima aos Sabiá Lite (tarefa dos módulos)
+void acessoSoloDoRadio(const String& lista);  // os João-de-Barro do rádio, em JSON (loop principal)
+void acessoRepassarClima();
+uint32_t acessoLeituraPedida(const char* nome);  // quando o João-de-Barro `nome` deve medir (0 = sem pedido), para o rádio                       // manda o clima aos Sabiá Lite (tarefa dos módulos)
 
 }  // namespace ninho
