@@ -2131,7 +2131,8 @@ const copiaFunda = o => JSON.parse(JSON.stringify(o));
 
 /* --------------------------- grupos na página --------------------------- */
 
-function modulosDoWifi() { return ((app.estado && app.estado.todos) || []).filter(m => m.via === "wifi"); }
+// Os módulos com lugar na lista do Ninho (Wi-Fi e os que falam só pelo rádio): todos têm Ajustes
+function modulosDoWifi() { return ((app.estado && app.estado.todos) || []).filter(m => m.i != null); }
 function moduloPorI(i) { return modulosDoWifi().find(m => m.i === i); }
 
 // Ajustes › "Configurar módulos": um cartão por módulo. Tocar abre a TELA DAQUELE MÓDULO, que ocupa a
@@ -2144,7 +2145,7 @@ function desenharGruposModulos() {
   const ms = modulosDoWifi();
   caixa.innerHTML = `<p class="titulo-secao" style="margin:6px 2px 0">Configurar módulos</p>` + (ms.length ? `<div class="cartoes-config">${ms.map(m => `
     <button type="button" class="cartao config-modulo${m.no_ar ? "" : " fora"}" data-abrir="${m.i}">
-      <span><b>${texto(m.nome)}</b><span class="suave pequeno">${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}${m.no_ar ? "" : " · fora do ar"}${situacaoConfig(m.i).pendente ? ` · <span class="alerta-texto">ajustes esperando para ir</span>` : m.senha || situacaoConfig(m.i).conhecida ? "" : " · falta a senha"}</span></span>
+      <span><b>${texto(m.nome)}</b><span class="suave pequeno">${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}${m.via === "radio" ? " · rádio" : ""}${m.no_ar ? "" : " · fora do ar"}${situacaoConfig(m.i).pendente ? ` · <span class="alerta-texto">ajustes esperando para ir</span>` : m.senha || m.via === "radio" || situacaoConfig(m.i).conhecida ? "" : " · falta a senha"}</span></span>
       <span class="seta" aria-hidden="true">›</span></button>`).join("")}</div>`
     : `<p class="suave pequeno">Nenhum módulo no Wi-Fi ainda.</p>`);
   if (moduloAberto != null) {
@@ -2254,7 +2255,7 @@ async function abrirGrupoModulo(i, forcar) {
   const m = moduloPorI(i);
   if (!m || moduloAberto !== i) return;
   const corpo = telaModulo().querySelector(".corpo-modulo");
-  if (!m.senha && !situacaoConfig(i).conhecida && !DEMO) { corpo.innerHTML = formSenha(m); return; }
+  if (m.via === "wifi" && !m.senha && !situacaoConfig(i).conhecida && !DEMO) { corpo.innerHTML = formSenha(m); return; }
   if (corpo.querySelector("iframe") && !forcar) return;
   const outros = modulosDoWifi().filter(o => o.tipo === m.tipo && o.i !== m.i);
   corpo.innerHTML = `<iframe class="tela-modulo" title="Ajustes do ${texto(m.nome)}" src="${enderecoTela(m)}"></iframe>
@@ -2263,8 +2264,8 @@ async function abrirGrupoModulo(i, forcar) {
       <div class="campo"><span class="rotulo">&nbsp;</span><button type="button" class="btn contorno" data-acao="copiar">Copiar</button></div></div>
       <p class="ajuda">Nome, Wi-Fi, senhas, endereço do Drive e calibração do sensor não são copiados: cada módulo fica com os seus.</p>` : ""}
     <div class="downloads">${m.ip ? `<a class="btn contorno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele</a>` : ""}
-      ${m.via === "wifi" ? `<button type="button" class="btn contorno" data-acao="recarregar">Ler de novo do módulo</button>` : ""}
-      <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button></div>`;
+      ${m.via === "wifi" ? `<button type="button" class="btn contorno" data-acao="recarregar">Ler de novo do módulo</button>
+      <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button>` : ""}</div>`;
   const f = corpo.querySelector("iframe");
   f.addEventListener("load", () => ajustarAltura(f));
 }
@@ -2905,10 +2906,19 @@ prepararEstado(e => {
     const t = TIPOS_MODULO[r.tipo] ? r.tipo : "outro";
     quantos[t] = (quantos[t] || 0) + 1;
     const x = r.estado || null;
-    todos.push({chave: "w" + r.i, i: r.i, via: "wifi", tipo: t, host: r.host, ip: r.ip, no_ar: !!r.no_ar, senha: !!r.senha,
+    // "radio-<tipo>-<id>": módulo que fala só pelo rádio, com lugar na lista para ter os Ajustes no Ninho
+    const soRadio = /^radio-/.test(r.host || "");
+    todos.push({chave: "w" + r.i, i: r.i, via: soRadio ? "radio" : "wifi", tipo: t, host: r.host, ip: r.ip, no_ar: !!r.no_ar, senha: !!r.senha,
       visto_ha: r.visto_ha, nome: r.nome || (x && x.nome) || (TIPOS_MODULO[t] ? TIPOS_MODULO[t].nome : r.host) + (quantos[t] > 1 ? " " + quantos[t] : ""), e: x});
   }
   for (const r of e.modulos || []) {
+    const lugar = todos.find(m => m.host === "radio-" + (TIPO_DO_RADIO[r.tipo] || "outro") + "-" + r.id);
+    if (lugar) {  // o mesmo módulo: fica um só, com o que o rádio sabe dele
+      lugar.id = r.id; lugar.no_ar = lugar.no_ar || !!r.no_ar;
+      if (r.visto) lugar.visto_ha = Math.max(0, e.agora - r.visto);
+      if (!lugar.nome || /^radio-/.test(lugar.nome)) lugar.nome = r.nome;
+      continue;
+    }
     todos.push({chave: "r" + r.id, id: r.id, via: "radio", host: "radio-" + r.tipo + "-" + r.id, tipo: TIPO_DO_RADIO[r.tipo] || "outro", nome: r.nome, no_ar: !!r.no_ar,
       visto_ha: r.visto ? Math.max(0, e.agora - r.visto) : null, e: null});
   }
@@ -2934,7 +2944,8 @@ prepararEstado(e => {
 // Modo demonstração: dois João-de-Barro, um Bem-te-vi e um Sabiá no Wi-Fi
 registrarGuia("ninho", {
   demo: agora => ({solo: [], clima: null, rega: null, modulos: [],
-    configs: [{i: 0, conhecida: true, pendente: true, salvo: agora - 900}, {i: 3, conhecida: true, entregue: agora - 3600, via: "wifi"}], lora: {ligado: true, recebidas: 128, enviadas: 3, rssi: -97, snr: 6.5}, rede: [
+    configs: [{i: 0, conhecida: true, entregue: agora - 7200, via: "wifi"}, {i: 3, conhecida: true, entregue: agora - 3600, via: "wifi"},
+      {i: 5, conhecida: true, pendente: true, salvo: agora - 900}], lora: {ligado: true, recebidas: 128, enviadas: 3, rssi: -97, snr: 6.5}, rede: [
     {i: 0, tipo: "joaodebarro", host: "joaodebarro", nome: "Café gotejo", senha: true, ip: "192.168.0.41", no_ar: true, visto_ha: 40, visto: agora - 40,
       estado: {nome: "Café gotejo", leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}, nuvem: {ligada: true, ultimo: agora - 3000}}},
     {i: 1, tipo: "joaodebarro", host: "joaodebarro-2", nome: "Café alto", ip: "192.168.0.42", no_ar: true, visto_ha: 70, visto: agora - 70,
@@ -2948,7 +2959,8 @@ registrarGuia("ninho", {
         atual: {setor: 2, fase: "regando", restanteS: 840, duracaoS: 2400, bomba: true}, fila: [{setor: 3, duracaoS: 1800}],
         proximaRega: {programa: "A", hora: "06:00", quando: "amanhã"}, pausaChuvaDias: 0, retomada: null,
         clima: {tempC: 27.9, umidadePct: 61, chuvaHojeMm: 3.0}, setores: [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({saldoPct: 50 + n * 4, proxima: null}))}},
-    {i: 4, tipo: "sabialite", host: "sabialite", nome: "", ip: "192.168.0.51", no_ar: false, visto_ha: 4 * 3600, visto: agora - 4 * 3600, estado: null}
+    {i: 4, tipo: "sabialite", host: "sabialite", nome: "", ip: "192.168.0.51", no_ar: false, visto_ha: 4 * 3600, visto: agora - 4 * 3600, estado: null},
+    {i: 5, tipo: "joaodebarro", host: "radio-joaodebarro-3", nome: "Café baixo", no_ar: true, visto_ha: 900, visto: agora - 900, estado: null}
   ]})
 });
 

@@ -36,7 +36,8 @@ const copiaFunda = o => JSON.parse(JSON.stringify(o));
 
 /* --------------------------- grupos na página --------------------------- */
 
-function modulosDoWifi() { return ((app.estado && app.estado.todos) || []).filter(m => m.via === "wifi"); }
+// Os módulos com lugar na lista do Ninho (Wi-Fi e os que falam só pelo rádio): todos têm Ajustes
+function modulosDoWifi() { return ((app.estado && app.estado.todos) || []).filter(m => m.i != null); }
 function moduloPorI(i) { return modulosDoWifi().find(m => m.i === i); }
 
 // Ajustes › "Configurar módulos": um cartão por módulo. Tocar abre a TELA DAQUELE MÓDULO, que ocupa a
@@ -49,7 +50,7 @@ function desenharGruposModulos() {
   const ms = modulosDoWifi();
   caixa.innerHTML = `<p class="titulo-secao" style="margin:6px 2px 0">Configurar módulos</p>` + (ms.length ? `<div class="cartoes-config">${ms.map(m => `
     <button type="button" class="cartao config-modulo${m.no_ar ? "" : " fora"}" data-abrir="${m.i}">
-      <span><b>${texto(m.nome)}</b><span class="suave pequeno">${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}${m.no_ar ? "" : " · fora do ar"}${situacaoConfig(m.i).pendente ? ` · <span class="alerta-texto">ajustes esperando para ir</span>` : m.senha || situacaoConfig(m.i).conhecida ? "" : " · falta a senha"}</span></span>
+      <span><b>${texto(m.nome)}</b><span class="suave pequeno">${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}${m.via === "radio" ? " · rádio" : ""}${m.no_ar ? "" : " · fora do ar"}${situacaoConfig(m.i).pendente ? ` · <span class="alerta-texto">ajustes esperando para ir</span>` : m.senha || m.via === "radio" || situacaoConfig(m.i).conhecida ? "" : " · falta a senha"}</span></span>
       <span class="seta" aria-hidden="true">›</span></button>`).join("")}</div>`
     : `<p class="suave pequeno">Nenhum módulo no Wi-Fi ainda.</p>`);
   if (moduloAberto != null) {
@@ -159,7 +160,7 @@ async function abrirGrupoModulo(i, forcar) {
   const m = moduloPorI(i);
   if (!m || moduloAberto !== i) return;
   const corpo = telaModulo().querySelector(".corpo-modulo");
-  if (!m.senha && !situacaoConfig(i).conhecida && !DEMO) { corpo.innerHTML = formSenha(m); return; }
+  if (m.via === "wifi" && !m.senha && !situacaoConfig(i).conhecida && !DEMO) { corpo.innerHTML = formSenha(m); return; }
   if (corpo.querySelector("iframe") && !forcar) return;
   const outros = modulosDoWifi().filter(o => o.tipo === m.tipo && o.i !== m.i);
   corpo.innerHTML = `<iframe class="tela-modulo" title="Ajustes do ${texto(m.nome)}" src="${enderecoTela(m)}"></iframe>
@@ -168,8 +169,8 @@ async function abrirGrupoModulo(i, forcar) {
       <div class="campo"><span class="rotulo">&nbsp;</span><button type="button" class="btn contorno" data-acao="copiar">Copiar</button></div></div>
       <p class="ajuda">Nome, Wi-Fi, senhas, endereço do Drive e calibração do sensor não são copiados: cada módulo fica com os seus.</p>` : ""}
     <div class="downloads">${m.ip ? `<a class="btn contorno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele</a>` : ""}
-      ${m.via === "wifi" ? `<button type="button" class="btn contorno" data-acao="recarregar">Ler de novo do módulo</button>` : ""}
-      <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button></div>`;
+      ${m.via === "wifi" ? `<button type="button" class="btn contorno" data-acao="recarregar">Ler de novo do módulo</button>
+      <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button>` : ""}</div>`;
   const f = corpo.querySelector("iframe");
   f.addEventListener("load", () => ajustarAltura(f));
 }
