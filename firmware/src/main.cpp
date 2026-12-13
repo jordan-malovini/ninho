@@ -14,6 +14,7 @@
 #include "modulos.h"
 #include "registro.h"
 #include "lora.h"
+#include "acesso.h"
 #include "atualizacao.h"
 #include "pinos.h"
 
@@ -202,8 +203,31 @@ void setup() {
   ninho::loraIniciar();
 }
 
+// A estação que falou pelo rádio por último, para o Ninho repassar aos Sabiá Lite.
+static void climaDoRadio() {
+  static uint32_t ultimo = 0;
+  if (millis() - ultimo < 60000) return;
+  ultimo = millis();
+  const uint32_t agora = comum::agora();
+  const ninho::Modulo* melhor = nullptr;
+  for (size_t i = 0; i < central.quantos(); i++) {
+    const ninho::Modulo* m = central.modulo(i);
+    if (m->tipo == comum::TipoMensagem::Clima && central.noAr(*m, agora, 15 * 60) && (!melhor || m->medidoEm > melhor->medidoEm)) melhor = m;
+  }
+  if (!melhor) return;
+  ninho::ClimaRepasse c;
+  c.temperatura = melhor->clima.temperatura_x10 / 10.0f;
+  if (melhor->clima.umidade_x10 != comum::SEM_VALOR) c.umidade = melhor->clima.umidade_x10 / 10.0f;
+  if (melhor->clima.pressao_x10 != comum::SEM_VALOR) c.pressao = melhor->clima.pressao_x10 / 10.0f;
+  c.chuvaHojeMm = melhor->clima.chuva_x10 / 10.0f;
+  if (melhor->vento.vento_x10 != comum::SEM_VALOR) c.ventoMs = melhor->vento.vento_x10 / 10.0f;
+  if (melhor->vento.rajada_x10 != comum::SEM_VALOR) c.rajadaMs = melhor->vento.rajada_x10 / 10.0f;
+  ninho::acessoClimaDoRadio(c);
+}
+
 void loop() {
   comum::atender();
+  climaDoRadio();
   ninho::registroTick();
   ninho::loraAtender([](const uint8_t* m, size_t n) {
     if (central.receber(m, n, comum::agora()) == ninho::Recebida::Nova) Serial.println("[ninho] mensagem LoRa recebida");

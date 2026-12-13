@@ -309,13 +309,18 @@ void acharEventos() {
 
 // ------------------------------------------------------------- rotas
 
+// GET /api/eventos?n=150 (os últimos) ou ?desde=AAAA-MM-DD&ate=AAAA-MM-DD (o período, até 1500)
 void tratarEventos() {
-  const int n = constrain(comum::servidor().arg("n").toInt() ?: 100, 1, 300);
+  WebServer& srv = comum::servidor();
+  const String desde = srv.arg("desde"), ate = srv.arg("ate");
+  const bool periodo = desde.length() == 10 && ate.length() == 10;
+  const int n = periodo ? 1500 : constrain(srv.arg("n").toInt() ?: 100, 1, 300);
   std::vector<String> linhas;
   File f = arquivos->open(ARQUIVO_EVENTOS, FILE_READ);
   if (f) {
     char linha[160];
     while (lerLinha(f, linha, sizeof(linha))) {
+      if (periodo && (strncmp(linha, desde.c_str(), 10) < 0 || strncmp(linha, ate.c_str(), 10) > 0)) continue;
       linhas.push_back(linha);
       if (linhas.size() > static_cast<size_t>(n)) linhas.erase(linhas.begin());
     }
@@ -334,15 +339,34 @@ void tratarEventos() {
   comum::responderJson(200, doc);
 }
 
+// "AAAA-MM-DD" -> dia (o mesmo número de diaDe). false se não for uma data.
+static bool diaDaData(const String& texto, uint32_t& dia) {
+  int a, m, d;
+  if (texto.length() != 10 || sscanf(texto.c_str(), "%4d-%2d-%2d", &a, &m, &d) != 3 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  dia = static_cast<uint32_t>(diasDesde1970(a, m, d));
+  return true;
+}
+
 // Mínimo, máximo e média de cada série de cada módulo, um dia por vez.
+// GET /api/relatorio?dias=7 (os últimos) ou ?desde=AAAA-MM-DD&ate=AAAA-MM-DD (até 62 dias).
 void tratarRelatorio() {
   if (!comum::horaValida()) return comum::erro(400, "o Ninho ainda está sem hora certa");
-  const int dias = constrain(comum::servidor().arg("dias").toInt() ?: 7, 1, 31);
+  WebServer& srv = comum::servidor();
   const uint32_t hoje = diaDe(comum::agora());
+  uint32_t primeiro, ultimo;
+  if (diaDaData(srv.arg("desde"), primeiro) && diaDaData(srv.arg("ate"), ultimo)) {
+    if (ultimo > hoje) ultimo = hoje;
+    if (ultimo < primeiro) return comum::erro(400, "o fim do periodo vem antes do comeco");
+    if (ultimo - primeiro > 61) return comum::erro(400, "o periodo pode ter no maximo 62 dias");
+  } else {
+    const int dias = constrain(srv.arg("dias").toInt() ?: 7, 1, 62);
+    ultimo = hoje;
+    primeiro = hoje - dias + 1;
+  }
   JsonDocument doc;
   JsonArray lista = doc["dias"].to<JsonArray>();
   char caminho[20], linha[256], modulo[40];
-  for (uint32_t dia = hoje - dias + 1; dia <= hoje; dia++) {
+  for (uint32_t dia = primeiro; dia <= ultimo; dia++) {
     std::map<String, Resumo> resumos;  // "modulo|serie"
     caminhoDoDia(dia, caminho);
     File f = arquivos->open(caminho, FILE_READ);
@@ -608,8 +632,55 @@ void registroEstado(JsonObject e) {
   if (erroDrive[0]) r["erro_drive"] = erroDrive;
 }
 
+// Raios: quem guarda cada raio é o Bem-te-vi (src/registro.cpp de lá). O Ninho pede a ele
+// na hora, pelo Wi-Fi, em vez de guardar uma cópia. `i` = o módulo; -1 = o primeiro Bem-te-vi.
+static void historicoDoBemTeVi(int i, const char* serie, uint32_t desde, uint32_t ate, JsonArray pontos) {
+  IPAddress ip;
+  TipoModulo tipo = TipoModulo::Outro;
+  for (size_t k = 0; k < MAX_REDE && i < 0; k++)
+    if (moduloAlvo(k, ip, tipo) && tipo == TipoModulo::BemTeVi) i = static_cast<int>(k);
+  if (i < 0 || !moduloAlvo(static_cast<size_t>(i), ip, tipo) || tipo != TipoModulo::BemTeVi) return;
+  HTTPClient http;
+  http.setConnectTimeout(1500);
+  http.setTimeout(4000);
+  char url[120];
+  snprintf(url, sizeof(url), "http://%s/api/historico?serie=%s&desde=%lu&ate=%lu", ip.toString().c_str(), serie,
+           static_cast<unsigned long>(desde), static_cast<unsigned long>(ate));
+  if (!http.begin(url)) return;
+  if (http.GET() == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, http.getStream()))
+      for (JsonVariantConst p : doc["pontos"].as<JsonArrayConst>()) pontos.add(p);
+  }
+  http.end();
+}
+
+static bool ehSerieDeRaio(const char* campo) {
+  return !strcmp(campo, "raio") || !strcmp(campo, "raios") || !strcmp(campo, "raio_min");
+}
+
+static bool ehSerieDeClima(const char* serie) {
+  static const char* const SERIES[] = {"temperatura", "temperatura_min", "umidade", "pressao", "luz", "chuva", "vento", "rajada"};
+  for (const char* s : SERIES)
+    if (!strcmp(serie, s)) return true;
+  return false;
+}
+
 void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArray pontos) {
-  if (!temArquivos || ate <= desde) return;
+  if (ate <= desde) return;
+  if (ehSerieDeRaio(serie)) return historicoDoBemTeVi(-1, serie, desde, ate, pontos);  // guia Clima
+  if (const char* p = strchr(serie, '.')) {  // guia Gráficos: "<host>.raios" de um Bem-te-vi
+    if (ehSerieDeRaio(p + 1)) {
+      const String host = String(serie).substring(0, p - serie);
+      for (size_t k = 0; k < MAX_REDE; k++) {
+        ModuloRede m;
+        uint32_t v;
+        if (moduloCopia(k, m, v) && host == m.host) return historicoDoBemTeVi(static_cast<int>(k), p + 1, desde, ate, pontos);
+      }
+      return;
+    }
+  }
+  if (!temArquivos) return;
   // Qual módulo e qual série
   String modulo, campo;
   const char* ponto = strchr(serie, '.');
@@ -625,8 +696,9 @@ void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArra
   } else if (!strncmp(serie, "solo-", 5)) {
     modulo = String("radio-solo-") + (serie + 5);
     campo = "umidade";
-  } else if (!strcmp(serie, "temperatura")) {  // a primeira estação (Bem-te-vi, senão Sabiá)
-    campo = "temperatura";
+  } else if (ehSerieDeClima(serie)) {  // a primeira estação (Bem-te-vi, senão Sabiá)
+    // temperatura_min: o Ninho grava a temperatura de tempos em tempos; a página tira a mínima dela.
+    campo = strcmp(serie, "temperatura_min") ? serie : "temperatura";
     for (int volta = 0; volta < 2 && !modulo.length(); volta++)
       for (size_t i = 0; i < MAX_REDE && !modulo.length(); i++) {
         ModuloRede m;
@@ -640,21 +712,36 @@ void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArra
   const uint32_t d0 = diaDe(desde), d1 = diaDe(ate);
   const uint32_t porDia = 1440 / intervaloMin();
   const uint32_t pulo = std::max<uint32_t>(1, ((d1 - d0 + 1) * porDia + 799) / 800);  // até ~800 pontos
+  // A chuva é gravada como o total do dia até aquela hora; o gráfico quer quanto choveu
+  // em cada ponto. Os pontos pulados somam no seguinte, para o total não mudar.
+  const bool chuva = campo == "chuva";
   char caminho[20], linha[256];
   uint32_t contador = 0;
   for (uint32_t dia = d0; dia <= d1; dia++) {
     caminhoDoDia(dia, caminho);
     File f = arquivos->open(caminho, FILE_READ);
     if (!f) continue;
+    float anterior = 0, somado = 0;
     while (lerLinha(f, linha, sizeof(linha))) {
       uint16_t minuto;
       float v;
       if (!lerValor(linha, modulo.c_str(), campo.c_str(), minuto, v)) continue;
+      if (chuva) {
+        const float caiu = v >= anterior ? v - anterior : v;  // v menor: o total do dia zerou
+        anterior = v;
+        somado += caiu;
+        v = somado;
+      }
       const uint32_t t = inicioDoDia(dia) + minuto * 60u;
-      if (t < desde || t > ate || contador++ % pulo) continue;
+      if (t < desde) {
+        somado = 0;  // chuva de antes do período não entra
+        continue;
+      }
+      if (t > ate || contador++ % pulo) continue;
       JsonArray p = pontos.add<JsonArray>();
       p.add(t);
       p.add(static_cast<int32_t>(lroundf(v * 10)));
+      somado = 0;
     }
     f.close();
   }

@@ -1,10 +1,19 @@
     <!-- HISTÓRICO DO NINHO: relatório da semana, linha do tempo, conferência com o Drive e planilhas -->
     <section id="historico" class="pagina oculto">
       <div class="cartao" id="relatorioCartao">
-        <div class="linha" style="margin-bottom:6px"><h3 class="titulo-secao">Relatório da semana</h3>
-          <button type="button" class="btn contorno" id="btnImprimirRelatorio" style="width:auto">Imprimir</button></div>
-        <p class="suave pequeno" id="relatorioPeriodo"></p>
-        <div id="relatorioCorpo" class="relatorio"></div>
+        <div class="linha" style="margin-bottom:10px;flex-wrap:wrap;gap:8px"><h3 class="titulo-secao">Relatório</h3>
+          <div class="downloads" style="margin:0"><button type="button" class="btn contorno" id="btnAbrirRelatorio" style="width:auto">Abrir em outra aba</button>
+          <button type="button" class="btn" id="btnImprimirRelatorio" style="width:auto">Imprimir</button></div></div>
+        <div class="periodos" id="relatorioPeriodos" style="flex-wrap:wrap">
+          <button type="button" data-p="7d" class="ativo">Últimos 7 dias</button><button type="button" data-p="30d">Últimos 30 dias</button>
+          <button type="button" data-p="mes">Mês passado</button><button type="button" data-p="datas">Escolher datas</button></div>
+        <div class="duas oculto" id="relatorioDatas" style="margin-top:10px;align-items:end">
+          <div class="campo"><label for="relatorioDesde">De</label><input type="date" id="relatorioDesde"></div>
+          <div class="campo"><label for="relatorioAte">Até</label><input type="date" id="relatorioAte"></div>
+          <button type="button" class="btn" id="btnRelatorioDatas">Montar o relatório</button>
+        </div>
+        <p class="suave pequeno" id="relatorioPeriodo" style="margin:10px 0 6px">Até 62 dias. Para guardar, use Imprimir › Salvar como PDF.</p>
+        <iframe id="relatorioPrevia" class="relatorio-previa" title="Relatório"></iframe>
       </div>
       <div class="cartao">
         <div class="linha" style="margin-bottom:10px"><h3 class="titulo-secao">Linha do tempo</h3>

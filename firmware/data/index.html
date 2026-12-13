@@ -174,6 +174,15 @@ dialog .acoes-dialogo .btn{flex:1}
 .lista .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--trilho);border-radius:10px}
 .lista .item b{font-weight:600}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.graficos{display:grid;gap:12px}  /* um gráfico por linha, de ponta a ponta (padrão de todos os módulos) */
+#soloSensores{grid-template-columns:repeat(var(--colunas-cel,2),minmax(0,1fr))}
+@media (min-width:900px){#soloSensores{grid-template-columns:repeat(var(--colunas,2),minmax(0,1fr))}}
+/* ?embutido: só os Ajustes, dentro do Ninho (sem menu, sem cabeçalho) */
+html.embutido .lateral,html.embutido .navinferior,html.embutido .topo{display:none!important}
+html.embutido .app{padding-left:0!important;min-height:0!important}
+html.embutido .conteudo{padding:0 0 80px!important;max-width:none}
+html.embutido body{background:transparent}
+html.embutido .barra-salvar{position:sticky!important;left:0!important;bottom:0!important;margin-top:12px}
 
 /* --- do módulo --- */
 /* Ninho: cartões dos módulos no Painel */
@@ -200,17 +209,11 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .dias{display:flex;gap:6px;flex-wrap:wrap}
 .dias label{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px}
 /* Histórico: relatório, conferência e impressão */
-.relatorio{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:8px}
-@media (min-width:900px){.relatorio{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.relatorio-modulo .titulo-secao small{font-weight:400;font-size:12px;margin-left:6px}
+.relatorio-previa{width:100%;height:900px;border:1px solid var(--trilho);border-radius:10px;background:#E9E6DD;display:block}
 .tabela{border-collapse:collapse;width:100%;font-size:13px}
 .tabela th,.tabela td{padding:6px 8px;border-bottom:1px solid var(--trilho);text-align:left;white-space:nowrap}
 .tabela th{font-weight:600;color:var(--suave)}
 .tabela td.falta{color:var(--erro);font-weight:600}
-@media print{
-  body.imprimindo-relatorio .lateral,body.imprimindo-relatorio .navinferior,body.imprimindo-relatorio .topo .chips,
-  body.imprimindo-relatorio #historico>.cartao:not(#relatorioCartao),body.imprimindo-relatorio #btnImprimirRelatorio{display:none!important}
-  body.imprimindo-relatorio .cartao{box-shadow:none}
 }
 .seletor{border:1px solid var(--trilho);border-radius:10px;padding:6px 10px;background:var(--cartao);font:inherit;font-size:13px;color:inherit}
 /* Gráficos: escolha das séries */
@@ -237,6 +240,64 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .ponto-mapa.arrastavel{cursor:grab}
 .ponto-mapa.arrastavel i{outline:2px dashed var(--destaque);outline-offset:2px}
 .erro-texto{color:var(--erro)}
+/* Rega: o mesmo desenho do Painel do Sabiá Lite (destaque, fila e cartões dos setores) */
+.controlador{display:flex;flex-direction:column;gap:14px}
+.destaque{background:var(--destaque);color:#fff;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.destaque .grande{font-size:20px;font-weight:600;margin:2px 0 0}
+.destaque .barra{height:8px;background:rgba(255,255,255,.3)}
+.destaque .barra>div{background:#fff}
+.destaque .acoes{display:flex;gap:8px}
+.destaque .acoes .btn{flex:1}
+.destaque.parado{background:var(--cartao);color:var(--texto)}
+.destaque .btn.claro{background:rgba(255,255,255,.35);color:#fff;border:0}
+.destaque .btn.contorno-branco{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7)}
+.bomba{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18)}
+.bomba .ponto{width:8px;height:8px;border-radius:50%;background:#9BE3B5}
+.bomba.desligada .ponto{background:rgba(255,255,255,.5)}
+.fila{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.fila .item{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 4px 2px 10px}
+.fila .item button{border:0;background:transparent;color:#fff;width:28px;height:28px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer}
+@media (min-width:900px){
+  .destaque{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:18px 20px}
+  .destaque .info{flex:1 1 360px}
+  .destaque .acoes{flex:0 0 auto}
+  .destaque .acoes .btn{flex:none;padding:0 18px}
+  .destaque .fila{flex-basis:100%}
+}
+.setores{display:grid;gap:10px}
+@media (min-width:900px){.setores{grid-template-columns:1fr 1fr}}
+.cartao.setor{display:flex;align-items:center;gap:12px;border:2px solid transparent}
+.cartao.setor.regando{border-color:var(--destaque)}
+.cartao.setor.inativo{opacity:.6}
+.setor .corpo{flex:1;min-width:0}
+.setor .nome{font-weight:600;font-size:15px;margin:0}
+.setor .situacao{font-size:12px;color:var(--suave);margin:2px 0 0}
+.setor.regando .situacao{color:var(--destaque-escuro)}
+.setor .btn{width:auto;flex:none;padding:0 16px}
+.pequeno-btn{width:auto;min-height:36px;padding:0 12px;font-size:13px}
+.pausa-chuva{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pausa-chuva>div:first-child{flex:1 1 220px}
+.pausa-chuva .campo{width:140px}
+.pausa-chuva .btn{width:auto;padding:0 18px}
+/* Ajustes de cada módulo: a tela de Ajustes do próprio módulo, embutida */
+iframe.tela-modulo{width:100%;height:640px;border:0;display:block;background:transparent}
+/* Ajustes › Configurar módulos: um cartão por módulo; tocar abre a tela só dele */
+.cartoes-config{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:700px){.cartoes-config{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1200px){.cartoes-config{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.config-modulo{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid transparent;cursor:pointer;font:inherit;color:inherit;width:100%}
+.config-modulo>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.config-modulo b{font-size:15px}
+.config-modulo .seta{font-size:24px;color:var(--suave);line-height:1}
+.config-modulo:hover{border-color:var(--destaque)}
+.config-modulo.fora{opacity:.75}
+#formAjustes.vendo-modulo>*:not(#telaModulo){display:none!important}
+.tela-modulo-caixa{display:flex;flex-direction:column;gap:12px}
+.cabeca-modulo{display:flex;align-items:center;gap:14px}
+.cabeca-modulo h3{margin:0;font-size:20px}
+.cabeca-modulo p{margin:2px 0 0}
+.cabeca-modulo .voltar{width:auto;padding:0 14px;flex:none}
+.tela-modulo-caixa .corpo-modulo{display:flex;flex-direction:column;gap:12px}
 
 </style>
 </head>
@@ -309,10 +370,22 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
     </section>
 
 
-    <!-- REGA DO NINHO: todos os Sabiás (Wi-Fi) e Sabiás Lite (rádio) -->
+    <!-- REGA DO NINHO: um bloco por controlador (Sabiá e Sabiá Lite), no desenho do Painel do Sabiá Lite -->
     <section id="rega" class="pagina oculto">
-      <div id="regaControladores" style="display:flex;flex-direction:column;gap:12px"></div>
-      <p class="ajuda">Os comandos pedem a senha do Ninho e a do módulo guardada em Ajustes. O Sabiá continua regando sozinho pela agenda dele, mesmo se o Ninho desligar.</p>
+      <div id="regaControladores" style="display:flex;flex-direction:column;gap:28px"></div>
+      <p class="ajuda">Os comandos pedem a senha do Ninho e a do módulo guardada em Ajustes. Cada Sabiá continua regando sozinho pela agenda dele, mesmo se o Ninho desligar.</p>
+      <dialog id="dlgRegaLigar">
+        <h2 id="dlgRegaLigarTitulo">Ligar</h2>
+        <p class="suave pequeno" id="dlgRegaLigarInfo"></p>
+        <div class="campo"><label for="regaMinutos">Tempo</label><div class="unidade"><input type="number" id="regaMinutos" min="1" max="240" inputmode="numeric"><span>min</span></div></div>
+        <div class="acoes-dialogo"><button type="button" class="btn contorno" data-fechar>Cancelar</button><button type="button" class="btn" id="regaLigarOk">Ligar</button></div>
+      </dialog>
+      <dialog id="dlgRegaPrograma">
+        <h2>Iniciar agora</h2>
+        <p class="suave pequeno">Os setores do programa entram na fila e regam em sequência, com a bomba ligada do começo ao fim.</p>
+        <div id="regaProgramas" style="display:grid;gap:8px;margin-top:10px"></div>
+        <div class="acoes-dialogo"><button type="button" class="btn contorno" data-fechar>Cancelar</button></div>
+      </dialog>
     </section>
 
 
@@ -332,10 +405,19 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
     <!-- HISTÓRICO DO NINHO: relatório da semana, linha do tempo, conferência com o Drive e planilhas -->
     <section id="historico" class="pagina oculto">
       <div class="cartao" id="relatorioCartao">
-        <div class="linha" style="margin-bottom:6px"><h3 class="titulo-secao">Relatório da semana</h3>
-          <button type="button" class="btn contorno" id="btnImprimirRelatorio" style="width:auto">Imprimir</button></div>
-        <p class="suave pequeno" id="relatorioPeriodo"></p>
-        <div id="relatorioCorpo" class="relatorio"></div>
+        <div class="linha" style="margin-bottom:10px;flex-wrap:wrap;gap:8px"><h3 class="titulo-secao">Relatório</h3>
+          <div class="downloads" style="margin:0"><button type="button" class="btn contorno" id="btnAbrirRelatorio" style="width:auto">Abrir em outra aba</button>
+          <button type="button" class="btn" id="btnImprimirRelatorio" style="width:auto">Imprimir</button></div></div>
+        <div class="periodos" id="relatorioPeriodos" style="flex-wrap:wrap">
+          <button type="button" data-p="7d" class="ativo">Últimos 7 dias</button><button type="button" data-p="30d">Últimos 30 dias</button>
+          <button type="button" data-p="mes">Mês passado</button><button type="button" data-p="datas">Escolher datas</button></div>
+        <div class="duas oculto" id="relatorioDatas" style="margin-top:10px;align-items:end">
+          <div class="campo"><label for="relatorioDesde">De</label><input type="date" id="relatorioDesde"></div>
+          <div class="campo"><label for="relatorioAte">Até</label><input type="date" id="relatorioAte"></div>
+          <button type="button" class="btn" id="btnRelatorioDatas">Montar o relatório</button>
+        </div>
+        <p class="suave pequeno" id="relatorioPeriodo" style="margin:10px 0 6px">Até 62 dias. Para guardar, use Imprimir › Salvar como PDF.</p>
+        <iframe id="relatorioPrevia" class="relatorio-previa" title="Relatório"></iframe>
       </div>
       <div class="cartao">
         <div class="linha" style="margin-bottom:10px"><h3 class="titulo-secao">Linha do tempo</h3>
@@ -540,6 +622,12 @@ const MODULO = {"nome": "Ninho", "subtitulo": "Central do ecossistema", "chave":
 const $ = id => document.getElementById(id);
 const $$ = sel => document.querySelectorAll(sel);
 const DEMO = location.protocol === "file:";  // aberto direto do computador: dados de exemplo
+// ?embutido: a página aparece dentro do Ninho (Ajustes de cada módulo), só com os Ajustes e sem
+// menu. Os pedidos passam pelo Ninho (/m/<n>/...), que põe a senha deste módulo neles.
+const EMBUTIDO = new URLSearchParams(location.search).has("embutido");
+if (EMBUTIDO) document.documentElement.classList.add("embutido");
+// Endereços relativos ("./api/estado"): funcionam direto no módulo e também pelo Ninho em /m/<n>/.
+const endereco = caminho => caminho.startsWith("/") ? "." + caminho : caminho;
 const CHAVE_SESSAO = MODULO.chave + "_sessao";
 const HORA_MINIMA = 1704067200;  // antes disso a placa não tem hora certa
 const DIA = 86400;
@@ -549,14 +637,18 @@ const validadores = [];
 const preparadores = [];
 let token = "";
 try { token = localStorage.getItem(CHAVE_SESSAO) || ""; } catch (e) {}
+if (EMBUTIDO) token = "pelo-ninho";  // o Ninho troca pela senha guardada deste módulo
 
 function registrarGuia(id, def) { GUIAS[id] = def; }
 function aoValidarAjustes(fn) { validadores.push(fn); }
 function prepararEstado(fn) { preparadores.push(fn); }
 
 function guardarSessao(t) {
+  if (EMBUTIDO) return;  // a sessão é a do Ninho
   token = t || "";
   try { t ? localStorage.setItem(CHAVE_SESSAO, t) : localStorage.removeItem(CHAVE_SESSAO); } catch (e) {}
+  // Também num cookie: a tela de um módulo dentro do Ninho não manda o cabeçalho X-Token.
+  document.cookie = MODULO.chave + "_token=" + encodeURIComponent(token) + "; path=/; SameSite=Strict" + (token ? "" : "; max-age=0");
   $("chipSessao").textContent = token ? "Sair" : "Entrar";
 }
 
@@ -564,7 +656,7 @@ async function api(caminho, corpo) {
   if (DEMO) return demoApi(caminho, corpo);
   const opcoes = corpo === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(corpo)};
   if (token) opcoes.headers = Object.assign(opcoes.headers || {}, {"X-Token": token});
-  const r = await fetch(caminho, opcoes);
+  const r = await fetch(endereco(caminho), opcoes);
   const dados = await r.json().catch(() => ({}));
   if (r.status === 401) { guardarSessao(""); mostrarEntrar(); }
   if (!r.ok) throw new Error(dados.erro || ("erro " + r.status));
@@ -609,6 +701,7 @@ function definir(id, valor, html) { const el = $(id); if (el) el[html ? "innerHT
    --------------------------------------------------------------------- */
 const TITULOS = Object.fromEntries(MODULO.guias.map(g => [g.id, g.titulo]).concat([["ajustes", "Ajustes"]]));
 function irPara(pagina) {
+  if (EMBUTIDO) pagina = "ajustes";
   if (!TITULOS[pagina]) pagina = MODULO.guias[0].id;
   app.pagina = pagina;
   Object.keys(TITULOS).forEach(p => $(p) && $(p).classList.toggle("oculto", p !== pagina));
@@ -793,7 +886,7 @@ if ($("arqFirmware")) $("arqFirmware").addEventListener("change", ev => {
     if (DEMO) return toast("No modo demonstração nada é gravado.");
     dados.append("firmware", f, f.name);
     const x = new XMLHttpRequest();
-    x.open("POST", "/api/atualizar");
+    x.open("POST", endereco("/api/atualizar"));
     x.setRequestHeader("X-Token", token);
     x.upload.onprogress = p => { if (p.lengthComputable) aviso.textContent = `Enviando… ${Math.round(p.loaded * 100 / p.total)} %`; };
     x.onload = () => {
@@ -837,7 +930,7 @@ function iniciarPagina() {
   if (MODULO.guias.length > 4) document.querySelector(".navinferior").classList.add("muitas");
   guardarSessao(token);
   irPara(location.hash.slice(1) || MODULO.guias[0].id);
-  acertarHora(false).catch(() => {}).then(atualizar);
+  (EMBUTIDO ? Promise.resolve() : acertarHora(false).catch(() => {})).then(atualizar);
   setInterval(() => { if (!document.hidden) atualizar(); }, 30000);
 }
 
@@ -846,13 +939,33 @@ function iniciarPagina() {
    GRÁFICO COMUM: Dia, Semana ou Mês, com ‹ › para andar entre os períodos,
    faixas coloridas atrás da linha e o valor ao passar o dedo.
    Veio do gráfico de umidade do João-de-Barro; serve para umidade, temperatura,
-   chuva etc. Uso:
+   chuva etc.
+
+   Um gráfico só (Solo):
      const g = criarGrafico("meuGrafico", {
        titulo: "Umidade", unidade: "%", min: 0, max: 100, marcasY: [0, 25, 50, 75, 100],
        faixas: () => [{de: 85, ate: 100, cor: "#2B6CA3"}, ...],
        buscar: async (t0, t1) => [[tempo, valor], ...],
        diasGuardados: 75
      });
+
+   Vários gráficos com um seletor de período só (Clima, como no Sabiá):
+     const g = criarGraficos("meusGraficos", [
+       {titulo: "Chuva", unidade: "mm", tipo: "barras", casas: 1,
+        series: [{cor: "#2B6CA3", juntar: "soma", buscar: async (t0, t1) => [...]}]},
+       {titulo: "Vento", unidade: "km/h", series: [{nome: "Vento", cor: ..., buscar}, {nome: "Rajada", juntar: "max", ...}]},
+     ], {diasGuardados: 75});
+   Cada gráfico: titulo, unidade, casas, tipo ("linha", "barras" ou "pontos": um
+   ponto por leitura, sem juntar), min/max/marcasY (sem eles a escala se ajusta aos
+   dados), folga (margem da escala automática), faixas(), vazio (texto quando não há
+   dado), limites() ([{valor, cor, nome, acima}]: linha colorida com o nome no canto,
+   como no João-de-Barro), rotuloY(v) (texto das marcas do eixo), quando() (false: o cartão some) e
+   longo: {...} (o que muda na Semana e no Mês, ex.: pontos no Dia e barras no resto).
+   Cada série: nome, cor, buscar(t0, t1), juntar ("media", "max", "min" ou "soma")
+   para os pontos de um mesmo bloco, e oculta (não desenha; só aparece na dica).
+   Linhas usam blocos de 30 min (dia), 2 h (semana) e 6 h (mês); barras, 1 h no dia
+   e 1 dia na semana e no mês.
+
      g.desenhar();   // ao abrir a guia
      g.limpar();     // esquece o que foi baixado (depois de uma leitura nova)
    O HTML é só <div id="meuGrafico"></div>: o resto é criado aqui.
@@ -862,21 +975,42 @@ const dataCurta = t => { const d = new Date(t * 1000); return d.getDate() + "/" 
 const diaSemana = t => new Date(t * 1000).toLocaleDateString("pt-BR", {weekday: "short"}).replace(".", "");
 
 function criarGrafico(id, op) {
+  const def = Object.assign({}, op, {series: [{cor: "#1B2A22", juntar: "media", buscar: op.buscar}]});
+  return criarGraficos(id, [def], {diasGuardados: op.diasGuardados, sozinho: true});
+}
+
+// Escala automática: marcas "redondas" (1, 2, 2,5 ou 5 x 10^n) cobrindo os dados.
+function escalaAuto(lo, hi, zero) {
+  if (zero) lo = Math.min(0, lo);
+  if (!(hi > lo)) { hi = lo + 1; lo = zero ? lo : lo - 1; }
+  const bruto = (hi - lo) / 4, pot = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const passo = [1, 2, 2.5, 5, 10].map(m => m * pot).find(p => p >= bruto);
+  const min = Math.floor(lo / passo) * passo, max = Math.ceil(hi / passo) * passo, marcas = [];
+  for (let v = min; v <= max + passo / 2; v += passo) marcas.push(Math.round(v * 1000) / 1000);
+  return {min, max, marcas};
+}
+const rotuloEixo = v => Math.abs(v) >= 10000 ? num(v / 1000) + " mil" : Number(v.toFixed(2)).toLocaleString("pt-BR", {maximumFractionDigits: 2});
+
+function criarGraficos(id, defs, op = {}) {
   const raiz = $(id);
-  const g = {periodo: "dia", desloc: 0, cache: new Map(), atual: null};
+  const g = {periodo: "dia", desloc: 0, cache: new Map()};
+  const cartao = (d, i) => `
+    <div class="cartao grafico" data-g="${i}">
+      <div class="linha" style="margin-bottom:8px"><h3 class="titulo-secao" data-titulo></h3><span class="suave pequeno" data-resumo></span></div>
+      <div data-svg></div>
+      <p class="dica suave pequeno">&nbsp;</p>
+      <div class="legenda" data-legenda></div>
+    </div>`;
+  // No Dia vale o gráfico como foi pedido; na Semana e no Mês entra o que estiver em "longo".
+  const defDe = c => g.periodo !== "dia" && c.def.longo ? Object.assign({}, c.def, c.def.longo) : c.def;
   raiz.innerHTML = `
     <div class="controles" style="margin-bottom:12px">
       <div class="periodos"><button type="button" data-p="dia" class="ativo">Dia</button><button type="button" data-p="semana">Semana</button><button type="button" data-p="mes">Mês</button></div>
       <div class="navegar"><button type="button" data-antes aria-label="Período anterior">‹</button><span data-rotulo>Hoje</span><button type="button" data-depois aria-label="Próximo período">›</button></div>
     </div>
-    <div class="cartao grafico">
-      <div class="linha" style="margin-bottom:8px"><h3 class="titulo-secao">${texto(op.titulo)} <small class="suave" style="font-weight:400">${texto(op.unidade)}</small></h3><span class="suave pequeno" data-resumo></span></div>
-      <div data-svg></div>
-      <p class="dica suave pequeno">&nbsp;</p>
-      ${op.legenda ? `<div class="legenda">${op.legenda.map(l => `<span><i style="background:${l.cor}"></i>${texto(l.nome)}</span>`).join("")}</div>` : ""}
-    </div>`;
+    <div class="${op.sozinho ? "" : "graficos"}">${defs.map(cartao).join("")}</div>`;
   const q = s => raiz.querySelector(s);
-  const casas = op.casas == null ? 0 : op.casas;
+  const cartoes = defs.map((d, i) => ({def: d, el: raiz.querySelector(`[data-g="${i}"]`), atual: null}));
 
   function periodo() {
     const agora = app.estado ? app.estado.agora : Math.floor(Date.now() / 1000);
@@ -895,12 +1029,125 @@ function criarGrafico(id, op) {
     return {t0, t1: d.getTime() / 1000, bloco: 21600, agora, rotulo: r[0].toUpperCase() + r.slice(1)};
   }
 
-  async function pontos(t0, t1, agora) {
-    const chave = t0 + "-" + t1, c = g.cache.get(chave);
+  async function pontos(serie, t0, t1, agora) {
+    let mapa = g.cache.get(serie);
+    if (!mapa) g.cache.set(serie, mapa = new Map());
+    const chave = t0 + "-" + t1, c = mapa.get(chave);
     if (c && (t1 < agora - 3600 || Date.now() - c.em < 60000)) return c.pontos;
-    const p = await op.buscar(t0, Math.min(t1, agora + 60));
-    g.cache.set(chave, {pontos: p || [], em: Date.now()});
+    const p = await serie.buscar(t0, Math.min(t1, agora + 60));
+    mapa.set(chave, {pontos: p || [], em: Date.now()});
     return p || [];
+  }
+
+  // Junta os pontos em blocos: {k, t (meio do bloco), v}
+  function juntar(lista, per, barras, modo) {
+    const dia = g.periodo === "dia";
+    const blocos = new Map();
+    for (const [t, v] of lista) {
+      if (t < per.t0 || t >= per.t1 || v == null || isNaN(v)) continue;
+      let k, ini, fim;
+      if (barras && !dia) { ini = meiaNoite(t); fim = meiaNoite(ini + DIA + 3600); k = ini; }
+      else { const tam = barras ? 3600 : per.bloco; k = Math.floor((t - per.t0) / tam); ini = per.t0 + k * tam; fim = ini + tam; }
+      const b = blocos.get(k) || {ini, fim, s: 0, n: 0, max: -Infinity, min: Infinity};
+      b.s += v; b.n++; b.max = Math.max(b.max, v); b.min = Math.min(b.min, v);
+      blocos.set(k, b);
+    }
+    return [...blocos.entries()].sort((a, b) => a[0] - b[0]).map(([k, b]) => ({
+      k, ini: b.ini, fim: b.fim, t: (b.ini + b.fim) / 2,
+      v: modo === "soma" ? b.s : modo === "max" ? b.max : modo === "min" ? b.min : b.s / b.n
+    }));
+  }
+
+  function desenharCartao(c, d, per, dados) {
+    const casas = d.casas == null ? 0 : d.casas, barras = d.tipo === "barras", pontosSoltos = d.tipo === "pontos";
+    const q = s => c.el.querySelector(s);
+    q("[data-titulo]").innerHTML = `${texto(d.titulo)} <small class="suave" style="font-weight:400">${texto(d.unidade)}</small>`;
+    const visiveis = d.legenda || d.series.filter(s => !s.oculta);
+    q("[data-legenda]").innerHTML = d.legenda || visiveis.length > 1 ? visiveis.map(l => `<span><i style="background:${l.cor}"></i>${texto(l.nome)}</span>`).join("") : "";
+    const series = d.series.map((s, i) => ({cor: s.cor || "#1B2A22", nome: s.nome || "", oculta: !!s.oculta,
+      pts: pontosSoltos ? dados[i].filter(([t]) => t >= per.t0 && t < per.t1).map(([t, v], k) => ({k, t, ini: t, fim: t, v}))
+                        : juntar(dados[i], per, barras, s.juntar || (barras ? "soma" : "media"))}));
+    const todos = series.filter(s => !s.oculta).flatMap(s => s.pts.map(p => p.v));
+    let {min, max, marcasY} = d;
+    if (min == null || max == null) {
+      const folga = d.folga || 0;
+      const e = escalaAuto(todos.length ? Math.min(...todos) - folga : 0, todos.length ? Math.max(...todos) + folga : 1, barras || d.zero);
+      ({min, max} = e); marcasY = e.marcas;
+    }
+
+    const alvo = q("[data-svg]");
+    const W = Math.max(300, Math.round(alvo.clientWidth || 520)), H = W >= 700 ? 300 : 210, E = 44, D = 8, T = 8, B = 24;
+    const largura = W - E - D, altura = H - T - B;
+    const X = t => E + (t - per.t0) / (per.t1 - per.t0) * largura;
+    const Y = v => T + (max - Math.max(min, Math.min(max, v))) / (max - min) * altura;
+
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${texto(d.titulo)}: ${per.rotulo}">`;
+    for (const f of (d.faixas ? d.faixas() : []))
+      s += `<rect x="${E}" y="${Y(f.ate)}" width="${largura}" height="${Math.max(0, Y(f.de) - Y(f.ate))}" fill="${f.cor}" opacity=".12"/>`;
+    for (const v of marcasY) {
+      s += `<line x1="${E}" x2="${W - D}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E6E2D6"/>`;
+      s += `<text x="${E - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#55635B">${texto(d.rotuloY ? d.rotuloY(v) : rotuloEixo(v))}</text>`;
+    }
+    const marca = (t, rot, forte) => {
+      const x = X(t);
+      s += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="${forte ? "#DDD8C9" : "#EFECE3"}"/>`;
+      if (rot) s += `<text x="${x + 3}" y="${H - 8}" font-size="11" fill="#55635B">${rot}</text>`;
+    };
+    if (g.periodo === "dia") {
+      const passo = largura / 24 >= 34 ? 1 : largura / 24 >= 17 ? 2 : largura / 24 >= 11 ? 3 : 6;
+      for (let h = 0; h < 24; h += passo) marca(per.t0 + h * 3600, h + "h", h % 6 === 0);
+    } else if (g.periodo === "semana") {
+      for (let d7 = 0; d7 < 7; d7++) { const t = meiaNoite(per.t0 + d7 * DIA + 3600); marca(t, largura / 7 >= 80 ? diaSemana(t) + " " + dataCurta(t) : diaSemana(t), true); }
+    } else {
+      const n = Math.round((per.t1 - per.t0) / DIA), pulo = largura / n >= 30 ? 1 : largura / n >= 16 ? 2 : 5;
+      for (let i = 0; i < n; i++) {
+        const t = meiaNoite(per.t0 + i * DIA + 3600), dia = new Date(t * 1000).getDate();
+        marca(t, (dia - 1) % pulo === 0 && dia <= n - (pulo > 1 ? 1 : 0) ? String(dia) : "", (dia - 1) % pulo === 0);
+      }
+    }
+    if (per.agora > per.t0 && per.agora < per.t1) s += `<line x1="${X(per.agora)}" x2="${X(per.agora)}" y1="${T}" y2="${H - B}" stroke="#8A948E"/>`;
+    // Limites como no João-de-Barro (e na Raks): linha da cor da faixa e o nome no canto direito.
+    for (const l of (d.limites ? d.limites() : [])) {
+      s += `<line x1="${E}" x2="${W - D}" y1="${Y(l.valor)}" y2="${Y(l.valor)}" stroke="${l.cor}" stroke-width="1.6"/>`;
+      s += `<text x="${W - D - 6}" y="${Y(l.valor) + (l.acima ? -5 : 13)}" text-anchor="end" font-size="11" font-weight="600" fill="${l.cor}">${texto(l.nome)}</text>`;
+    }
+
+    if (todos.length) {
+      series.forEach((se, i) => {
+        if (se.oculta) return;
+        if (pontosSoltos) {
+          for (const p of se.pts) s += `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4.5" fill="${se.cor}" fill-opacity=".55" stroke="${se.cor}" stroke-width="1"/>`;
+          return;
+        }
+        if (barras) {
+          const n = series.filter(x => !x.oculta).length;
+          for (const p of se.pts) {
+            const x0 = X(p.ini), w = (X(p.fim) - x0) * 0.72, x = x0 + (X(p.fim) - x0) * 0.14 + w / n * i;
+            s += `<rect x="${x.toFixed(1)}" y="${Y(Math.max(p.v, min)).toFixed(1)}" width="${Math.max(1, w / n - 1).toFixed(1)}" height="${Math.max(0, Y(min) - Y(p.v)).toFixed(1)}" rx="1.5" fill="${se.cor}"/>`;
+          }
+          return;
+        }
+        let caminho = "", ant = null;
+        for (const p of se.pts) { caminho += (ant === null || p.k - ant > 2 ? "M" : "L") + X(p.t).toFixed(1) + " " + Y(p.v).toFixed(1); ant = p.k; }
+        s += `<path d="${caminho}" fill="none" stroke="${se.cor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+        if (se.pts.length === 1) s += `<circle cx="${X(se.pts[0].t)}" cy="${Y(se.pts[0].v)}" r="3" fill="${se.cor}"/>`;
+      });
+      const vs = series[0].pts.map(p => p.v), un = " " + d.unidade;
+      let resumo = "";
+      if (d.resumo) resumo = d.resumo(series.map(x => x.pts.map(p => p.v)), g.periodo);
+      else if (barras && (d.series[0].juntar || "soma") === "soma") resumo = "total " + num(vs.reduce((a, b) => a + b, 0), casas) + un;
+      else if (series.length === 1) resumo = "mín " + num(Math.min(...vs), casas) + " · média " + num(vs.reduce((a, b) => a + b, 0) / vs.length, casas) + " · máx " + num(Math.max(...vs), casas) + un;
+      q("[data-resumo]").textContent = resumo;
+    } else {
+      s += `<text x="${E + largura / 2}" y="${T + altura / 2}" text-anchor="middle" font-size="13" fill="#55635B">${texto(d.vazio || "Sem leituras neste período")}</text>`;
+      q("[data-resumo]").textContent = "";
+    }
+    s += `<line class="guia" y1="${T}" y2="${H - B}" stroke="#8A948E" stroke-dasharray="3 3" visibility="hidden"/>`;
+    if (!barras) series.forEach((se, i) => { if (!se.oculta) s += `<circle class="marca-ponto" data-i="${i}" r="${pontosSoltos ? 6 : 4}" fill="${pontosSoltos ? "none" : "#fff"}" stroke="${se.cor}" stroke-width="2" visibility="hidden"/>`; });
+    s += `</svg>`;
+    alvo.innerHTML = s;
+    q(".dica").innerHTML = "&nbsp;";
+    c.atual = {series, X, Y, W, casas, barras, pontosSoltos, def: d, dia: g.periodo === "dia"};
   }
 
   g.desenhar = async function () {
@@ -909,81 +1156,64 @@ function criarGrafico(id, op) {
     q("[data-rotulo]").textContent = per.rotulo;
     q("[data-depois]").disabled = g.desloc >= 0;
     q("[data-antes]").disabled = per.t0 < per.agora - (op.diasGuardados || 75) * DIA;
-    let lista = [];
-    try { lista = await pontos(per.t0, per.t1, per.agora); } catch (e) {}
-    if (periodo().t0 !== per.t0) return;  // a pessoa já mudou de período
-
-    const alvo = q("[data-svg]");
-    const W = Math.max(320, Math.round(alvo.clientWidth || 520)), H = W >= 700 ? 300 : 210, E = 38, D = 8, T = 8, B = 24;
-    const largura = W - E - D, altura = H - T - B, min = op.min, max = op.max;
-    const X = t => E + (t - per.t0) / (per.t1 - per.t0) * largura;
-    const Y = v => T + (max - Math.max(min, Math.min(max, v))) / (max - min) * altura;
-
-    const blocos = new Map();
-    for (const [t, v] of lista) {
-      if (t < per.t0 || t >= per.t1) continue;
-      const k = Math.floor((t - per.t0) / per.bloco), b = blocos.get(k) || {s: 0, n: 0};
-      b.s += v; b.n++; blocos.set(k, b);
-    }
-    const serie = [...blocos.entries()].sort((a, b) => a[0] - b[0]).map(([k, b]) => ({k, t: per.t0 + (k + 0.5) * per.bloco, v: b.s / b.n}));
-
-    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${texto(op.titulo)}: ${per.rotulo}">`;
-    for (const f of (op.faixas ? op.faixas() : []))
-      s += `<rect x="${E}" y="${Y(f.ate)}" width="${largura}" height="${Math.max(0, Y(f.de) - Y(f.ate))}" fill="${f.cor}" opacity=".12"/>`;
-    for (const v of op.marcasY) {
-      s += `<line x1="${E}" x2="${W - D}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E6E2D6"/>`;
-      s += `<text x="${E - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#55635B">${v}</text>`;
-    }
-    const marca = (t, rot, forte) => {
-      const x = X(t);
-      s += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="${forte ? "#DDD8C9" : "#EFECE3"}"/>`;
-      if (rot) s += `<text x="${x + 3}" y="${H - 8}" font-size="11" fill="#55635B">${rot}</text>`;
-    };
-    if (g.periodo === "dia") {
-      const passo = largura / 24 >= 34 ? 1 : largura / 24 >= 17 ? 2 : 3;
-      for (let h = 0; h < 24; h += passo) marca(per.t0 + h * 3600, h + "h", h % 6 === 0);
-    } else if (g.periodo === "semana") {
-      for (let d = 0; d < 7; d++) { const t = meiaNoite(per.t0 + d * DIA + 3600); marca(t, largura / 7 >= 80 ? diaSemana(t) + " " + dataCurta(t) : diaSemana(t), true); }
-    } else {
-      const n = Math.round((per.t1 - per.t0) / DIA), pulo = largura / n >= 30 ? 1 : largura / n >= 16 ? 2 : 5;
-      for (let d = 0; d < n; d++) {
-        const t = meiaNoite(per.t0 + d * DIA + 3600), dia = new Date(t * 1000).getDate();
-        marca(t, (dia - 1) % pulo === 0 && dia <= n - (pulo > 1 ? 1 : 0) ? String(dia) : "", (dia - 1) % pulo === 0);
-      }
-    }
-    if (per.agora > per.t0 && per.agora < per.t1) s += `<line x1="${X(per.agora)}" x2="${X(per.agora)}" y1="${T}" y2="${H - B}" stroke="#8A948E"/>`;
-    if (serie.length) {
-      let d = "", ant = null;
-      for (const p of serie) { d += (ant === null || p.k - ant > 2 ? "M" : "L") + X(p.t).toFixed(1) + " " + Y(p.v).toFixed(1); ant = p.k; }
-      s += `<path d="${d}" fill="none" stroke="#1B2A22" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-      if (serie.length === 1) s += `<circle cx="${X(serie[0].t)}" cy="${Y(serie[0].v)}" r="3" fill="#1B2A22"/>`;
-      const vs = serie.map(p => p.v), media = vs.reduce((a, b) => a + b, 0) / vs.length;
-      q("[data-resumo]").textContent = "mín " + num(Math.min(...vs), casas) + " · média " + num(media, casas) + " · máx " + num(Math.max(...vs), casas) + " " + op.unidade;
-    } else {
-      s += `<text x="${E + largura / 2}" y="${T + altura / 2}" text-anchor="middle" font-size="13" fill="#55635B">Sem leituras neste período</text>`;
-      q("[data-resumo]").textContent = "";
-    }
-    s += `<line class="guia" y1="${T}" y2="${H - B}" stroke="#8A948E" stroke-dasharray="3 3" visibility="hidden"/><circle class="marca-ponto" r="4" fill="#fff" stroke="#1B2A22" stroke-width="2" visibility="hidden"/></svg>`;
-    alvo.innerHTML = s;
-    q(".dica").innerHTML = "&nbsp;";
-    g.atual = {serie, X, Y, W, bloco: per.bloco, dia: g.periodo === "dia"};
+    await Promise.all(cartoes.map(async c => {
+      const mostrar = !c.def.quando || c.def.quando();
+      c.el.classList.toggle("oculto", !mostrar);
+      if (!mostrar) return;
+      const d = defDe(c);
+      const dados = await Promise.all(d.series.map(se => pontos(se, per.t0, per.t1, per.agora).catch(() => [])));
+      const agora = periodo();
+      if (agora.t0 !== per.t0 || agora.t1 !== per.t1) return;  // a pessoa já mudou de período
+      desenharCartao(c, d, per, dados);
+    }));
   };
 
-  function mostrarPonto(ev) {
-    const svg = q("svg"), a = g.atual;
-    if (!svg || !a || !a.serie.length) return;
+  function mostrarPonto(c, ev) {
+    const svg = c.el.querySelector("svg"), a = c.atual;
+    if (!svg || !a) return;
     const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * a.W / r.width;
-    let melhor = a.serie[0];
-    for (const p of a.serie) if (Math.abs(a.X(p.t) - px) < Math.abs(a.X(melhor.t) - px)) melhor = p;
-    const x = a.X(melhor.t), y = a.Y(melhor.v), guia = svg.querySelector(".guia"), m = svg.querySelector(".marca-ponto");
+    if (a.pontosSoltos) return mostrarPontoSolto(c, svg, a, px, (ev.clientY - r.top) * a.W / r.width);
+    const tempos = [...new Set(a.series.flatMap(se => se.pts.map(p => p.t)))];
+    if (!tempos.length) return;
+    let t = tempos[0];
+    for (const x of tempos) if (Math.abs(a.X(x) - px) < Math.abs(a.X(t) - px)) t = x;
+    const x = a.X(t), guia = svg.querySelector(".guia");
     guia.setAttribute("x1", x); guia.setAttribute("x2", x); guia.setAttribute("visibility", "visible");
-    m.setAttribute("cx", x); m.setAttribute("cy", y); m.setAttribute("visibility", "visible");
-    const ini = new Date((melhor.t - a.bloco / 2) * 1000), hora = d => d.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
-    const quando = a.dia ? hora(ini) : ini.toLocaleDateString("pt-BR", {weekday: "short", day: "2-digit", month: "2-digit"}).replace(".", "") + " " + hora(ini);
-    q(".dica").textContent = quando + ": " + num(melhor.v, casas + 1) + " " + op.unidade;
+    const partes = [];
+    let ref = null;
+    a.series.forEach((se, i) => {
+      const p = se.pts.find(p => p.t === t), m = svg.querySelector(`.marca-ponto[data-i="${i}"]`);
+      if (m) { m.setAttribute("visibility", p ? "visible" : "hidden"); if (p) { m.setAttribute("cx", x); m.setAttribute("cy", a.Y(p.v)); } }
+      if (p) {
+        ref = ref || p;
+        const valor = a.def.textoValor ? a.def.textoValor(p.v, i) : num(p.v, a.casas + (a.barras || a.series.length > 1 ? 0 : 1)) + " " + (se.unidade || a.def.unidade);
+        partes.push((se.nome ? se.nome + " " : "") + valor);
+      }
+    });
+    const hora = d => d.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
+    const ini = new Date(ref.ini * 1000), diaTodo = ref.fim - ref.ini >= DIA - 3600;
+    const data = ini.toLocaleDateString("pt-BR", {weekday: "short", day: "2-digit", month: "2-digit"}).replace(".", "");
+    const quando = diaTodo ? data : a.dia ? hora(ini) + (a.barras ? "–" + hora(new Date(ref.fim * 1000)) : "") : data + " " + hora(ini);
+    c.el.querySelector(".dica").textContent = quando + ": " + partes.join(" · ");
   }
-  q("[data-svg]").addEventListener("pointermove", mostrarPonto);
-  q("[data-svg]").addEventListener("pointerdown", mostrarPonto);
+  // Pontos soltos (um raio, por exemplo): o mais perto do dedo, nas duas direções.
+  function mostrarPontoSolto(c, svg, a, px, py) {
+    let melhor = null, dist = Infinity, cor = "";
+    for (const se of a.series) for (const p of se.pts) {
+      const dx = a.X(p.t) - px, dy = a.Y(p.v) - py, d2 = dx * dx + dy * dy;
+      if (d2 < dist) { dist = d2; melhor = p; cor = se.cor; }
+    }
+    if (!melhor) return;
+    const x = a.X(melhor.t), guia = svg.querySelector(".guia"), m = svg.querySelector(".marca-ponto");
+    guia.setAttribute("x1", x); guia.setAttribute("x2", x); guia.setAttribute("visibility", "visible");
+    if (m) { m.setAttribute("cx", x); m.setAttribute("cy", a.Y(melhor.v)); m.setAttribute("stroke", cor); m.setAttribute("visibility", "visible"); }
+    const hora = new Date(melhor.t * 1000).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
+    c.el.querySelector(".dica").textContent = hora + ": " + (a.def.textoValor ? a.def.textoValor(melhor.v, 0) : num(melhor.v, a.casas) + " " + a.def.unidade);
+  }
+  for (const c of cartoes) {
+    c.el.querySelector("[data-svg]").addEventListener("pointermove", ev => mostrarPonto(c, ev));
+    c.el.querySelector("[data-svg]").addEventListener("pointerdown", ev => mostrarPonto(c, ev));
+  }
   q(".periodos").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; g.periodo = b.dataset.p; g.desloc = 0; g.desenhar(); };
   q("[data-antes]").onclick = () => { g.desloc--; g.desenhar(); };
   q("[data-depois]").onclick = () => { if (g.desloc < 0) g.desloc++; g.desenhar(); };
@@ -1161,6 +1391,9 @@ function criarGrafico(id, op) {
   const grafico = criarGrafico("soloGrafico", {
     titulo: "Umidade do solo", unidade: "%", min: 0, max: 100, marcasY: [0, 25, 50, 75, 100], diasGuardados: 75,
     faixas: () => { const L = limites(); return [{de: L.encharcado, ate: 100, cor: "#2B6CA3"}, {de: L.atencao, ate: L.encharcado, cor: "#2F6B4F"}, {de: L.critico, ate: L.atencao, cor: "#B7791F"}, {de: 0, ate: L.critico, cor: "#B42318"}]; },
+    limites: () => { const L = limites(); return [
+      {valor: L.encharcado, cor: "#2B6CA3", nome: "Encharcado", acima: true}, {valor: L.encharcado, cor: "#2F6B4F", nome: "Ideal"},
+      {valor: L.atencao, cor: "#B7791F", nome: "Atenção"}, {valor: L.critico, cor: "#B42318", nome: "Crítico"}]; },
     legenda: [{nome: "Encharcado", cor: "var(--agua)"}, {nome: "Ideal", cor: "var(--destaque)"}, {nome: "Atenção", cor: "var(--calor)"}, {nome: "Crítico", cor: "var(--erro)"}],
     buscar: async (t0, t1) => escolhido == null ? [] :
       ((await api(`/api/historico?serie=solo-${escolhido}&desde=${Math.floor(t0)}&ate=${Math.floor(t1)}`)).pontos || []).map(([t, u]) => [t, u / 10])
@@ -1171,6 +1404,9 @@ function criarGrafico(id, op) {
     abrir: () => grafico.desenhar(),
     estado(e) {
       const lista = e.solo || [];
+      // No computador os cartões dividem a linha: 2 = meio a meio, até 5 por linha.
+      $("soloSensores").style.setProperty("--colunas", Math.max(1, Math.min(5, lista.length)));
+      $("soloSensores").style.setProperty("--colunas-cel", Math.max(1, Math.min(2, lista.length)));
       $("soloSensores").innerHTML = lista.length ? lista.map(s => `
         <div class="cartao estado ${texto(s.estado)}">
           <div class="linha"><span class="suave">${texto(s.nome)}</span><span class="selo">${NOMES[s.estado] || "Sem leitura"}</span></div>
@@ -1198,9 +1434,35 @@ function criarGrafico(id, op) {
 
 /* Guia CLIMA: estação meteorológica (Bem-te-vi, ou a estação do Sabiá Completo).
    /api/estado traz "clima": {temperatura, umidade, pressao, luz, chuva_hoje_mm, vento_ms, rajada_ms,
-   direcao_graus, raio_km, raios_hoje, tempo}. Campo ausente = sensor que não existe.
-   /api/historico?serie=temperatura&desde=&ate= traz {pontos: [[tempo, °C x10], ...]}. */
+   direcao_graus, raio_km (o mais perto na última meia hora; 0 = nenhum, 1 = em cima), raios_hoje,
+   raios_hora, raio_tendencia ("aproximando", "afastando" ou "parada"), tempo}. Campo ausente = sensor que não existe.
+   /api/historico?serie=X&desde=&ate= traz {pontos: [[tempo, valor x10], ...]}, com X em temperatura,
+   temperatura_min, umidade, pressao, luz, chuva (mm em cada ponto, não o total do dia), vento e rajada (m/s),
+   raio (um ponto por raio, em km; só no Dia), raios (quantos por dia) e raio_min (o mais perto do dia, km). */
 (() => {
+  // Demonstração: em alguns dias uma tempestade passa entre 4h e 8h, chegando de 37 km até perto e indo embora.
+  const DEGRAUS = [1, 5, 6, 8, 10, 12, 14, 17, 20, 24, 27, 31, 34, 37, 40];
+  function tempestade(dia0) {
+    const n = Math.round(dia0 / DIA), sorte = Math.abs((Math.sin(n * 7.13) * 9871.31) % 1);
+    if (sorte < 0.35) return [];
+    const lista = [], total = 15 + Math.round(sorte * 40);
+    for (let i = 0; i < total; i++) {
+      const f = i / total, longe = Math.abs(f - 0.55) * 2;  // 1 no começo e no fim, 0 no meio
+      const km = 3 + longe * 34 + 4 * Math.sin(i * 3.7 + n);
+      lista.push([dia0 + 4 * 3600 + f * 4 * 3600, DEGRAUS.reduce((a, b) => Math.abs(b - km) < Math.abs(a - km) ? b : a)]);
+    }
+    return lista;
+  }
+  function demoRaios(serie, desde, ate) {
+    const pontos = [];
+    for (let d = meiaNoite(desde); d < ate; d = meiaNoite(d + DIA + 3600)) {
+      const lista = tempestade(d).filter(([t]) => t >= desde && t < ate && t < Date.now() / 1000);
+      if (serie === "raio") lista.forEach(([t, km]) => pontos.push([t, km * 10]));
+      else if (serie === "raios" && d + 43200 >= desde && d + 43200 < ate) pontos.push([d + 43200, lista.length * 10]);
+      else if (serie === "raio_min" && lista.length) pontos.push([d + 43200, Math.min(...lista.map(x => x[1])) * 10]);
+    }
+    return pontos;
+  }
   const RUMOS = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
   const MEDIDAS = [
     ["temperatura", "Temperatura", v => num(v, 1) + " <span>°C</span>"],
@@ -1210,120 +1472,261 @@ function criarGrafico(id, op) {
     ["vento_ms", "Vento", (v, c) => num(v * 3.6) + " <span>km/h" + (c.direcao_graus != null ? " " + RUMOS[Math.round(c.direcao_graus / 45) % 8] : "") + "</span>"],
     ["rajada_ms", "Rajada", v => num(v * 3.6) + " <span>km/h</span>"],
     ["luz", "Luz", v => num(v) + " <span>lux</span>"],
-    ["raio_km", "Raio mais perto", (v, c) => (v > 0 ? num(v) + " <span>km</span>" : "Nenhum") + (c.raios_hoje ? `<p class="suave pequeno detalhe">${c.raios_hoje} hoje</p>` : "")]
+    ["raio_km", "Raio mais perto", (v, c) => (!v ? "Nenhum" : v <= 1 ? "Em cima" : num(v) + " <span>km</span>") +
+      ((d => d ? `<p class="suave pequeno detalhe">${d}</p>` : "")([
+        c.raios_hora ? c.raios_hora + " na última hora" : "", c.raio_tendencia || "", c.raios_hoje ? c.raios_hoje + " hoje" : ""
+      ].filter(Boolean).join(" · ")))]
   ];
-  const grafico = criarGrafico("climaGrafico", {
-    titulo: "Temperatura", unidade: "°C", min: 0, max: 45, marcasY: [0, 10, 20, 30, 40], casas: 1,
-    buscar: async (t0, t1) => ((await api(`/api/historico?serie=temperatura&desde=${Math.floor(t0)}&ate=${Math.floor(t1)}`)).pontos || []).map(([t, v]) => [t, v / 10])
-  });
+  // Mesmos gráficos e cores da guia Clima do Sabiá. Valores do /api/historico vêm x10.
+  const serie = nome => async (t0, t1) =>
+    ((await api(`/api/historico?serie=${nome}&desde=${Math.floor(t0)}&ate=${Math.floor(t1)}`)).pontos || []).map(([t, v]) => [t, v / 10]);
+  const kmh = nome => async (t0, t1) => (await serie(nome)(t0, t1)).map(([t, v]) => [t, v * 3.6]);
+  const grafico = criarGraficos("climaGrafico", [
+    {titulo: "Chuva", unidade: "mm", tipo: "barras", casas: 1, vazio: "Sem chuva neste período",
+     series: [{cor: "#2B6CA3", juntar: "soma", buscar: serie("chuva")}]},
+    {titulo: "Temperatura", unidade: "°C", casas: 1, folga: 1,
+     resumo: ([max, min]) => (max.length ? "máx " + num(Math.max(...max), 1) : "") + (min.length ? " · mín " + num(Math.min(...min), 1) : "") + " °C",
+     series: [{nome: "Máxima", cor: "#B7791F", juntar: "max", buscar: serie("temperatura")},
+              {nome: "Mínima", cor: "#2B6CA3", juntar: "min", buscar: serie("temperatura_min")}]},
+    {titulo: "Umidade do ar", unidade: "%", casas: 0, folga: 3, vazio: "Sem leituras de umidade neste período",
+     series: [{cor: "#2F855A", buscar: serie("umidade")}]},
+    {titulo: "Pressão", unidade: "hPa", casas: 0, folga: 1, vazio: "Sem leituras de pressão neste período",
+     series: [{cor: "#6B46C1", buscar: serie("pressao")}]},
+    {titulo: "Vento e rajada", unidade: "km/h", casas: 0, zero: true, vazio: "Sem leituras de vento neste período",
+     resumo: ([v, r]) => (v.length ? "média " + num(v.reduce((a, b) => a + b, 0) / v.length) : "") + (r.length ? " · rajada máx " + num(Math.max(...r)) : "") + " km/h",
+     series: [{nome: "Vento", cor: "#2C7A7B", buscar: kmh("vento")},
+              {nome: "Rajada", cor: "#9C4221", juntar: "max", buscar: kmh("rajada")}]},
+    // Raio: no Dia, um ponto por raio (hora x distância): descendo = tempestade chegando.
+    // Na Semana e no Mês, quantos raios por dia. Só aparece com detector de raios.
+    {titulo: "Raios", unidade: "km de distância", tipo: "pontos", min: 0, max: 40, marcasY: [0, 10, 20, 30, 40], casas: 0,
+     rotuloY: v => v ? num(v) : "perto", quando: () => !!(app.estado && app.estado.clima && app.estado.clima.raio_km != null),
+     vazio: "Nenhum raio neste dia", textoValor: v => v <= 1 ? "raio em cima" : "raio a " + num(v) + " km",
+     resumo: ([km]) => km.length ? (km.length === 1 ? "1 raio" : km.length + " raios") + " · mais perto " + (Math.min(...km) <= 1 ? "em cima" : num(Math.min(...km)) + " km") : "",
+     series: [{cor: "#C05621", buscar: serie("raio")}],
+     longo: {titulo: "Raios por dia", unidade: "", tipo: "barras", min: null, max: null, marcasY: null, rotuloY: null, vazio: "Nenhum raio neste período",
+       textoValor: (v, i) => i ? "o mais perto " + (v <= 1 ? "em cima" : "a " + num(v) + " km") : (v === 1 ? "1 raio" : num(v) + " raios"),
+       resumo: ([n]) => "total " + num(n.reduce((a, b) => a + b, 0)) + " raios",
+       series: [{cor: "#C05621", juntar: "max", buscar: serie("raios")}, {oculta: true, juntar: "min", buscar: serie("raio_min")}]}},
+    {titulo: "Luz", unidade: "lux", tipo: "barras", casas: 0, vazio: "Sem leituras de luz neste período",
+     resumo: ([l]) => l.length ? "máx " + num(Math.max(...l)) + " lux" : "",
+     series: [{cor: "#D69E2E", juntar: "max", buscar: serie("luz")}]}
+  ]);
   registrarGuia("clima", {
     abrir: () => grafico.desenhar(),
     estado(e) {
       const c = e.clima;
+      // O gráfico de raio só existe com detector: redesenha quando isso muda (ou na primeira notícia da placa).
+      const temRaio = !!(c && c.raio_km != null);
+      if (temRaio !== grafico.temRaio && !$("clima").classList.contains("oculto")) grafico.desenhar();
+      grafico.temRaio = temRaio;
       $("climaNumeros").innerHTML = !c ? `<div class="cartao construcao"><p class="suave">Sem estação meteorológica ligada.</p></div>` :
         MEDIDAS.filter(([k]) => c[k] != null).map(([k, nome, f]) =>
           `<div class="cartao numero"><span class="suave pequeno">${nome}</span><div class="valor">${f(c[k], c)}</div></div>`).join("");
     },
-    demo: agora => ({clima: {temperatura: 27.4, umidade: 64, pressao: 1012, chuva_hoje_mm: 3.2, vento_ms: 2.5, rajada_ms: 6.1, direcao_graus: 120, luz: 42000, raio_km: 0, raios_hoje: 0, tempo: agora - 60}}),
+    demo: agora => ({clima: {temperatura: 27.4, umidade: 64, pressao: 1012, chuva_hoje_mm: 3.2, vento_ms: 2.5, rajada_ms: 6.1, direcao_graus: 120, luz: 42000,
+      raio_km: 8, raios_hora: 14, raio_tendencia: "aproximando", raios_hoje: 37, tempo: agora - 60}}),
     demoHistorico: p => {
-      if (p.get("serie") !== "temperatura") return null;
+      // Um dia de exemplo que se repete: calor à tarde, chuva no fim da tarde, vento à tarde.
       const desde = +p.get("desde"), ate = +p.get("ate"), pontos = [];
-      for (let t = desde; t < ate; t += 1800) pontos.push([t, Math.round(240 + 60 * Math.sin((t - 30000) / 13751))]);
+      const hora = t => { const d = new Date(t * 1000); return d.getHours() + d.getMinutes() / 60; };
+      const diaN = t => Math.floor(t / DIA), sorte = t => (Math.sin(diaN(t) * 12.9898) * 43758.5453) % 1;
+      const onda = t => Math.sin((hora(t) - 9) / 24 * 2 * Math.PI);  // 1 às 15h, -1 às 3h
+      const valor = {
+        temperatura: t => 24 + 6 * onda(t) + 2 * sorte(t),
+        temperatura_min: t => 23.5 + 6 * onda(t) + 2 * sorte(t),
+        umidade: t => 72 - 20 * onda(t),
+        pressao: t => 1012 + 2 * Math.sin(hora(t) / 12 * Math.PI) + 3 * sorte(t),
+        luz: t => Math.max(0, 80000 * Math.sin((hora(t) - 6) / 12 * Math.PI)),
+        chuva: t => Math.abs(sorte(t)) > 0.45 && hora(t) >= 16 && hora(t) < 18 ? 0.8 * Math.abs(sorte(t)) : 0,
+        vento: t => Math.max(0.3, 1.8 + 1.4 * onda(t)),
+        rajada: t => Math.max(1, 4 + 2.5 * onda(t))
+      }[p.get("serie")];
+      if (p.get("serie").startsWith("raio")) return {pontos: demoRaios(p.get("serie"), desde, ate)};
+      if (!valor) return null;
+      for (let t = desde - desde % 600; t < ate; t += 600) pontos.push([t, Math.round(valor(t) * 10)]);
       return {pontos};
     }
   });
 })();
 
 
-/* Guia REGA do Ninho: um cartão por controlador.
-   - Sabiá e Sabiá Lite no Wi-Fi: e.regas (modulo.js), comandos pelo Ninho em POST /api/comando do módulo
-     (ligar, parar, pular, pararTudo, programa, chuva, retomar, cancelarRetomada: docs/api.md do Sabiá).
-   - Sabiá Lite só no rádio: e.regaRadio, ordens curtas por POST /api/rega/radio (o Ninho manda pelo ESP-NOW).
-   Os nomes dos setores vêm do /api/config de cada Sabiá (lido uma vez). */
+/* Guia REGA do Ninho: um bloco por controlador, no MESMO desenho do Painel do Sabiá Lite
+   (destaque do setor regando, fila, cartões dos setores e "Iniciar programa"), sem os
+   números do clima. Os dados continuam vindo de cada Sabiá.
+   - Sabiá e Sabiá Lite no Wi-Fi: o /api/estado do próprio módulo (m.e), comandos pelo Ninho em
+     POST /api/comando do módulo (ligar, parar, pular, pararTudo, programa, chuva, retomar,
+     cancelarRetomada: docs/api.md do Sabiá).
+   - Sabiá Lite só no rádio: e.regaRadio, ordens curtas por POST /api/rega/radio (ESP-NOW).
+   Nome, tipo e tempo de cada setor vêm do /api/config de cada Sabiá (lido uma vez por minuto, no máximo). */
 (() => {
-  const minutos = {};       // minutos escolhidos em cada cartão
-  const lendoNomes = {};    // i -> hora da última tentativa
+  const lendoNomes = {};  // i -> hora da última tentativa
   const caixa = $("regaControladores");
+  const FASES = {abrindo: "Abrindo a válvula", regando: "Regando agora", fechando: "Fechando a válvula", pausa: "Pausa entre setores"};
+  const LETRAS = "ABC";
+  const minutos = s => Math.max(0, Math.ceil((s || 0) / 60));
+  let alvo = null;  // {chave, setor} do diálogo Ligar, ou {chave} do diálogo Programa
 
   async function lerNomes(m) {
     if (setoresDoSabia[m.i] || Date.now() - (lendoNomes[m.i] || 0) < 60000) return;
     lendoNomes[m.i] = Date.now();
     try {
       const c = await pedirModulo(m.i, "GET", "/api/config");
-      if (c && Array.isArray(c.setores)) { setoresDoSabia[m.i] = c.setores.map(s => ({nome: s.nome, ativo: s.ativo, duracaoMin: s.duracaoMin})); atualizar(); }
+      if (c && Array.isArray(c.setores)) {
+        setoresDoSabia[m.i] = c.setores.map(s => ({nome: s.nome, ativo: s.ativo, duracaoMin: s.duracaoMin, tipo: s.tipo}));
+        atualizar();
+      }
     } catch (e) {}
   }
 
-  function situacao(r) {
+  // Tudo no formato do /api/estado do Sabiá, para desenhar igual. O rádio manda menos coisa.
+  function doWifi(m) {
+    const x = m.e, cfg = setoresDoSabia[m.i] || [];
+    return {chave: "w" + m.i, nome: m.nome, wifi: true, atual: x.atual || null, fila: x.fila || [], proximaRega: x.proximaRega || null,
+      retomada: x.retomada || null, pausaChuvaDias: x.pausaChuvaDias || 0, adiandoPorChuva: !!x.adiandoPorChuva,
+      setores: (x.setores || []).map((s, k) => ({n: k + 1, nome: (cfg[k] && cfg[k].nome) || "Setor " + (k + 1), tipo: cfg[k] && cfg[k].tipo,
+        ativo: !(cfg[k] && cfg[k].ativo === false), duracaoMin: cfg[k] ? cfg[k].duracaoMin : 10, proxima: s.proxima, adiadoAte: s.adiadoAte}))};
+  }
+  function doRadio(r) {
     const ligado = r.setores.find(s => s.ligado);
-    if (ligado) return `Regando <b>${texto(ligado.nome)}</b> · faltam ${Math.ceil(ligado.restante_s / 60)} min${r.fase && r.fase !== "regando" ? " (" + texto(r.fase) + ")" : ""}`;
-    if (r.retomada) return `Faltou energia: retoma em ${Math.ceil((r.retomada.faltamS || 0) / 60)} min`;
-    if (r.pausa_chuva_dias) return `Pausa por chuva: ${r.pausa_chuva_dias} ${r.pausa_chuva_dias > 1 ? "dias" : "dia"}`;
-    if (r.adiando_chuva) return "Choveu: as regas automáticas estão sendo puladas";
-    return "Parado" + (r.proxima ? ` · próxima rega: ${texto(r.proxima)}` : "");
+    return {chave: "r" + r.id, nome: "Sabiá Lite " + r.id + " (rádio)", wifi: false, pausaChuvaDias: r.pausa_chuva_dias || 0,
+      atual: ligado ? {setor: ligado.n, fase: "regando", restanteS: ligado.restante_s, duracaoS: 0, bomba: r.bomba} : null,
+      fila: (r.fila || []).map(n => ({setor: n})), proximaRega: null, retomada: null,
+      setores: r.setores.map(s => ({n: s.n, nome: s.nome, ativo: true, duracaoMin: 10}))};
   }
 
-  function cartao(r, chave, nome, sabia) {
-    const setores = r.setores.filter(s => s.ativo !== false);
-    const min = minutos[chave] || 10;
-    return `<div class="cartao" data-chave="${chave}">
-      <div class="linha" style="margin-bottom:6px"><h3 class="titulo-secao">${texto(nome)}</h3><span class="chip${r.bomba ? "" : " alerta"}">Bomba ${r.bomba ? "ligada" : "desligada"}</span></div>
-      <p style="margin:0 0 10px">${situacao(r)}</p>
-      <div class="lista">${setores.map(s => `<div class="item">
-        <span><b>${s.n}</b> · ${texto(s.nome)}${s.saldo_pct != null ? ` <span class="suave pequeno">· solo ${num(s.saldo_pct)}%</span>` : ""}</span>
-        <span class="acoes-item"><span class="${s.ligado ? "" : "suave"} pequeno" style="align-self:center">${s.ligado ? "regando" : (r.fila || []).includes(s.n) ? "na fila" : "parado"}</span>
-          ${s.ligado || (r.fila || []).includes(s.n) ? `<button type="button" class="btn contorno" data-acao="parar" data-setor="${s.n}">Parar</button>`
-            : `<button type="button" class="btn contorno" data-acao="ligar" data-setor="${s.n}">Ligar</button>`}</span></div>`).join("")}</div>
-      <div class="campos" style="margin-top:12px">
-        <div class="duas">
-          <div class="campo"><label>Tempo ao ligar</label><div class="unidade"><input type="number" min="1" max="240" value="${min}" data-minutos inputmode="numeric"><span>min</span></div></div>
-          <div class="campo"><label>Pausa por chuva</label><select data-dias>${[0, 1, 2, 3, 5, 7].map(d => `<option value="${d}"${d === (r.pausa_chuva_dias || 0) ? " selected" : ""}>${d ? d + (d > 1 ? " dias" : " dia") : "sem pausa"}</option>`).join("")}</select></div>
+  const nomeSetor = (c, n) => (c.setores[n - 1] || {}).nome || "Setor " + n;
+  const tipoSetor = (c, n) => ({aspersao: "Aspersão", gotejo: "Gotejo"})[(c.setores[n - 1] || {}).tipo] || "";
+
+  function destaque(c) {
+    const a = c.atual;
+    if (!a) {
+      const r = c.retomada;
+      if (r) {
+        const mm = Math.floor(r.faltamS / 60), ss = String(r.faltamS % 60).padStart(2, "0");
+        return `<section class="destaque parado"><div class="info"><p class="suave pequeno">A energia voltou</p>
+          <p class="grande">Retomando ${texto(nomeSetor(c, r.setor))}${r.setores > 1 ? ` e mais ${r.setores - 1}` : ""} em ${mm}:${ss}</p>
+          <div class="acoes" style="margin-top:10px"><button type="button" class="btn" data-acao="retomar">Retomar agora</button>
+          <button type="button" class="btn contorno" data-acao="cancelarRetomada">Cancelar</button></div></div></section>`;
+      }
+      const p = c.proximaRega;
+      return `<section class="destaque parado"><div class="info"><p class="suave pequeno">Nada regando</p>
+        <p class="grande">${p ? `Próxima: programa ${texto(p.programa)}, ${texto(p.quando)} às ${texto(p.hora)}` : c.wifi ? "Nenhuma rega agendada" : "Parado"}</p>
+        ${c.pausaChuvaDias ? `<p class="suave pequeno" style="margin-top:4px">Regas em pausa por chuva: ${c.pausaChuvaDias} ${c.pausaChuvaDias === 1 ? "dia" : "dias"}</p>` : ""}
+        ${c.adiandoPorChuva ? `<p class="suave pequeno" style="margin-top:4px">Choveu: as regas automáticas estão adiadas</p>` : ""}</div></section>`;
+    }
+    const feito = a.duracaoS ? Math.round(100 * (a.duracaoS - a.restanteS) / a.duracaoS) : 0;
+    const fila = c.fila.length
+      ? `<div class="fila"><span>A seguir:</span>${c.fila.map(p => `<span class="item">${texto(nomeSetor(c, p.setor))}${p.duracaoS ? " · " + minutos(p.duracaoS) + " min" : ""}
+          <button type="button" aria-label="Tirar da fila" data-acao="parar" data-setor="${p.setor}">×</button></span>`).join("")}</div>`
+      : `<div class="fila"><span style="opacity:.8">Fila vazia</span></div>`;
+    return `<section class="destaque">
+      <div class="info">
+        <p class="pequeno">${FASES[a.fase] || texto(a.fase)}</p>
+        <p class="grande" style="margin:2px 0 8px">${texto(nomeSetor(c, a.setor))}${tipoSetor(c, a.setor) ? " · " + tipoSetor(c, a.setor) : ""}</p>
+        ${a.duracaoS ? `<div class="barra"><div style="width:${feito}%"></div></div>` : ""}
+        <div class="linha" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <p style="font-size:13px;margin:0">Faltam ${minutos(a.restanteS)} min${a.duracaoS ? ` de ${minutos(a.duracaoS)} min` : ""}</p>
+          <span class="bomba${a.bomba ? "" : " desligada"}"><span class="ponto"></span>Bomba ${a.bomba ? "ligada" : "desligada"}</span>
         </div>
-        <div class="downloads">
-          ${sabia ? `<button type="button" class="btn contorno" data-acao="pular">Pular setor</button>` : ""}
-          ${[0, 1, 2].map(p => `<button type="button" class="btn contorno" data-acao="programa" data-programa="${p}">Rodar programa ${"ABC"[p]}</button>`).join("")}
-          ${r.retomada ? `<button type="button" class="btn" data-acao="retomar">Retomar agora</button><button type="button" class="btn contorno" data-acao="cancelarRetomada">Não retomar</button>` : ""}
-          <button type="button" class="btn perigo" data-acao="pararTudo">Parar tudo</button>
-        </div>
-        ${sabia ? "" : `<p class="ajuda">Pelo rádio: a ordem vale por 2 minutos. Confira aqui se o Sabiá Lite obedeceu.</p>`}
+      </div>
+      <div class="acoes">
+        ${c.wifi ? `<button type="button" class="btn claro" data-acao="pular">Pular setor</button>` : ""}
+        <button type="button" class="btn contorno-branco" data-acao="pararTudo">Parar tudo</button>
+      </div>
+      ${fila}
+    </section>`;
+  }
+
+  function setores(c) {
+    const ocupado = !!c.atual;
+    return c.setores.map(s => {
+      const regando = c.atual && c.atual.setor === s.n, naFila = c.fila.some(p => p.setor === s.n);
+      let situacao = s.adiadoAte ? `Rega adiada por chuva até ${texto(s.adiadoAte)}` : s.proxima ? `Próxima: ${texto(s.proxima)}` : "";  // o Sabiá não manda a próxima de cada setor: sem ela, nada
+      if (!s.ativo) situacao = "Desativado";
+      if (naFila) situacao = "Na fila";
+      if (regando) situacao = `${FASES[c.atual.fase] || "Regando"} · faltam ${minutos(c.atual.restanteS)} min`;
+      const botao = regando || naFila
+        ? `<button type="button" class="btn contorno" data-acao="parar" data-setor="${s.n}">${regando ? "Parar" : "Tirar"}</button>`
+        : `<button type="button" class="btn" data-acao="ligar" data-setor="${s.n}" ${s.ativo ? "" : "disabled"}>${ocupado ? "Pôr na fila" : "Ligar"}</button>`;
+      return `<div class="cartao setor${regando ? " regando" : ""}${s.ativo ? "" : " inativo"}">
+        <div class="corpo"><p class="nome">${texto(s.nome)}${s.tipo ? " · " + (s.tipo === "aspersao" ? "Aspersão" : "Gotejo") : ""}</p>
+        <p class="situacao">${situacao || "&nbsp;"}</p></div>${botao}</div>`;
+    }).join("");
+  }
+
+  function bloco(c) {
+    return `<div class="controlador" data-chave="${c.chave}">
+      <h2 class="titulo-secao" style="font-size:18px">${texto(c.nome)}</h2>
+      ${destaque(c)}
+      <div class="linha"><h3 class="titulo-secao">Setores</h3>
+        <button type="button" class="btn contorno pequeno-btn" data-acao="abrirPrograma">Iniciar programa</button></div>
+      <div class="setores">${setores(c)}</div>
+      <div class="cartao pausa-chuva">
+        <div><b>Pausa por chuva</b><p class="suave pequeno" style="margin:2px 0 0">${c.pausaChuvaDias ? `Em pausa: ${c.pausaChuvaDias} ${c.pausaChuvaDias === 1 ? "dia" : "dias"}. Para cancelar, ponha 0.` : "A agenda não roda pelos dias escolhidos (de 0 a 14)."}</p></div>
+        <div class="campo"><div class="unidade"><input type="number" min="0" max="14" step="1" value="${c.pausaChuvaDias || ""}" placeholder="0" data-dias inputmode="numeric" aria-label="Dias de pausa"><span>dias</span></div></div>
+        <button type="button" class="btn contorno" data-acao="chuva">${c.pausaChuvaDias ? "Mudar" : "Pausar"}</button>
       </div>
     </div>`;
   }
 
+  let controladores = [];
   registrarGuia("rega", {
     estado(e) {
-      if (caixa.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") return;  // a pessoa está escolhendo
-      const regas = e.regas || [];
-      regas.forEach(r => lerNomes(r.modulo));
-      let html = regas.map(r => cartao(r, "w" + r.modulo.i, r.modulo.nome, true)).join("");
-      if (e.regaRadio) html += cartao(e.regaRadio, "r" + e.regaRadio.id, "Sabiá Lite " + e.regaRadio.id + " (rádio)", false);
-      caixa.innerHTML = html || `<div class="cartao"><p class="suave">Nenhum controlador de rega ainda.</p></div>`;
+      if (caixa.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;  // a pessoa está digitando
+      const doWifiLista = (e.todos || []).filter(m => (m.tipo === "sabia" || m.tipo === "sabialite") && m.e && m.e.setores);
+      doWifiLista.forEach(lerNomes);
+      controladores = doWifiLista.map(doWifi);
+      if (e.regaRadio) controladores.push(doRadio(e.regaRadio));
+      caixa.innerHTML = controladores.map(bloco).join("") || `<div class="cartao"><p class="suave">Nenhum controlador de rega ainda.</p></div>`;
     }
   });
 
-  caixa.addEventListener("input", ev => {
-    const c = ev.target.closest("[data-chave]");
-    if (c && ev.target.dataset.minutos !== undefined) minutos[c.dataset.chave] = Number(ev.target.value);
-  });
-  caixa.addEventListener("change", ev => {
-    if (ev.target.dataset.dias === undefined) return;
-    const c = ev.target.closest("[data-chave]");
-    mandar(c.dataset.chave, {acao: "chuva", dias: Number(ev.target.value)}, Number(ev.target.value) ? "Pausa por chuva ligada." : "Pausa por chuva cancelada.");
-  });
   caixa.addEventListener("click", ev => {
     const b = ev.target.closest("button[data-acao]");
     if (!b) return;
-    const chave = b.closest("[data-chave]").dataset.chave, acao = b.dataset.acao;
+    const caixaC = b.closest("[data-chave]"), chave = caixaC.dataset.chave, acao = b.dataset.acao;
+    const c = controladores.find(x => x.chave === chave);
+    const setor = Number(b.dataset.setor);
+    if (acao === "ligar") {
+      alvo = {chave, setor};
+      const s = c.setores[setor - 1];
+      $("dlgRegaLigarTitulo").textContent = (c.atual ? "Pôr na fila: " : "Ligar: ") + s.nome;
+      $("dlgRegaLigarInfo").textContent = c.atual ? "Outro setor está regando. Este entra no fim da fila." : c.nome;
+      $("regaMinutos").value = s.duracaoMin || 10;
+      $("regaLigarOk").textContent = c.atual ? "Pôr na fila" : "Ligar";
+      return $("dlgRegaLigar").showModal();
+    }
+    if (acao === "abrirPrograma") {
+      alvo = {chave};
+      $("regaProgramas").innerHTML = [0, 1, 2].map(p => `<button type="button" class="btn contorno" data-programa="${p}">Programa ${LETRAS[p]}</button>`).join("");
+      return $("dlgRegaPrograma").showModal();
+    }
+    if (acao === "chuva") {
+      const dias = Number(caixaC.querySelector("[data-dias]").value || 0);
+      if (!Number.isInteger(dias) || dias < 0 || dias > 14) return toast("A pausa vai de 0 a 14 dias.");
+      return mandar(chave, {acao: "chuva", dias}, dias ? `Regas em pausa por ${dias} ${dias === 1 ? "dia" : "dias"}.` : "Pausa por chuva cancelada.");
+    }
     const corpo = {acao};
-    if (b.dataset.setor) corpo.setor = Number(b.dataset.setor);
-    if (b.dataset.programa) corpo.programa = Number(b.dataset.programa);
-    if (acao === "ligar") corpo.minutos = minutos[chave] || 10;
-    const ok = {ligar: "Setor " + corpo.setor + " na fila.", parar: "Setor parado.", pular: "Pulou para o próximo.", programa: "Programa na fila.",
-      retomar: "Retomando a rega.", cancelarRetomada: "A rega não será retomada.", pararTudo: "Rega parada."}[acao];
+    if (setor) corpo.setor = setor;
+    const ok = {parar: "Setor parado.", pular: "Pulou para o próximo.", retomar: "Retomando a rega.", cancelarRetomada: "A rega não será retomada.", pararTudo: "Rega parada."}[acao];
     if (acao === "pararTudo") confirmar("Parar toda a rega?", "Os setores e a bomba desligam e a fila é apagada.", "Parar", () => mandar(chave, corpo, ok));
-    else if (acao === "programa") confirmar("Rodar o programa " + "ABC"[corpo.programa] + " agora?", "Os setores do programa entram na fila com os tempos dele.", "Rodar", () => mandar(chave, corpo, ok));
     else mandar(chave, corpo, ok);
   });
+
+  $("regaLigarOk").onclick = () => {
+    const min = Number($("regaMinutos").value);
+    if (!(min >= 1 && min <= 240)) return toast("O tempo vai de 1 a 240 min.");
+    $("dlgRegaLigar").close();
+    mandar(alvo.chave, {acao: "ligar", setor: alvo.setor, minutos: Math.round(min)}, "Setor " + alvo.setor + " na fila.");
+  };
+  $("regaProgramas").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-programa]");
+    if (!b) return;
+    $("dlgRegaPrograma").close();
+    mandar(alvo.chave, {acao: "programa", programa: Number(b.dataset.programa)}, "Programa " + LETRAS[b.dataset.programa] + " na fila.");
+  });
+  for (const d of [$("dlgRegaLigar"), $("dlgRegaPrograma")])
+    d.addEventListener("click", ev => { if (ev.target.hasAttribute("data-fechar")) d.close(); });
 
   async function mandar(chave, corpo, ok) {
     if (!token) return toast("Entre em Ajustes com a senha do Ninho primeiro.");
@@ -1375,6 +1778,7 @@ function criarGrafico(id, op) {
   });
   mostrarLinkPainel();
 
+  const desde0 = p => meiaNoite(+p.get("desde"));
   let primeiro = true;
   registrarGuia("graficos", {
     abrir: () => app.estado && grafico().desenhar(),
@@ -1386,6 +1790,13 @@ function criarGrafico(id, op) {
       const serie = String(p.get("serie"));
       if (!serie.includes(".")) return null;
       const [host, s] = serie.split(".");
+      if (s.startsWith("raio")) {  // poucos pontos: um por raio, ou um por dia
+        const pontos = [];
+        for (let t = desde0(p); t < Math.min(+p.get("ate"), Date.now() / 1000); t += s === "raios" ? DIA : 900)
+          if (s === "raios") pontos.push([t + 43200, (new Date(t * 1000).getDate() % 3 ? 0 : 20 + new Date(t * 1000).getDate()) * 10]);
+          else if (((t / 3600) % 24) > 16 && ((t / 3600) % 24) < 19) pontos.push([t, (5 + Math.abs(((t / 900) % 12) - 6) * 5) * 10]);
+        return {pontos};
+      }
       const base = {umidade: host.startsWith("joao") ? (host.endsWith("2") ? 380 : 580) : 650, temperatura: 245, chuva: 0, bateria_mv: 39000, vento: 25, rajada: 60, pressao: 10120, luz: 300000, setor: 0}[s] || 100;
       const amp = {umidade: 90, temperatura: 60, bateria_mv: 600, vento: 15, rajada: 30, pressao: 40, luz: 300000}[s] || 0;
       const desde = +p.get("desde"), ate = Math.min(+p.get("ate"), Date.now() / 1000), passo = Math.max(1800, Math.floor((ate - desde) / 400)), pontos = [];
@@ -1403,11 +1814,11 @@ function criarGrafico(id, op) {
 
 
 /* Guia HISTÓRICO do Ninho.
-   GET /api/relatorio?dias=7 -> {dias: [{dia, modulos: {host: {serie: [min, max, media, n]}}}]}
+   O relatório do período fica em relatorio.js.
    GET /api/eventos?n=150    -> {eventos: [["AAAA-MM-DD HH:MM", modulo, texto], ...]} (o mais novo primeiro)
    Conferência: GET <endereço do Apps Script>?conferir=1 (tools/drive/Codigo.gs), direto do navegador. */
 (() => {
-  let eventos = [], ultimoRelatorio = null;
+  let eventos = [], relatorioFeito = false;
   const SERIES = {
     joaodebarro: [["umidade", "Umidade do solo", "%", "faixa"], ["bateria_mv", "Bateria (mínima)", "mV", "min"]],
     bemtevi: [["temperatura", "Temperatura", "°C", "faixa"], ["umidade", "Umidade do ar (média)", "%", "media"], ["chuva", "Chuva", "mm", "soma"], ["rajada", "Rajada máxima", "m/s", "max"]],
@@ -1426,54 +1837,6 @@ function criarGrafico(id, op) {
     if (m) return m.tipo;
     const r = /^radio-(\w+)-/.exec(host);
     return r ? TIPO_DO_RADIO[r[1]] : (Object.keys(TIPOS_MODULO).find(t => host.replace(/[-\d].*$/, "") === t) || "outro");
-  }
-
-  // Junta os dias: mínimo dos mínimos, máximo dos máximos, média ponderada; chuva = soma do máximo de cada dia
-  function semana(dias, host, serie, como) {
-    let min = Infinity, max = -Infinity, soma = 0, n = 0, total = 0, temDado = false;
-    for (const d of dias) {
-      const v = d.modulos[host] && d.modulos[host][serie];
-      if (!v) continue;
-      temDado = true;
-      min = Math.min(min, v[0]); max = Math.max(max, v[1]); soma += v[2] * v[3]; n += v[3]; total += v[1];
-    }
-    if (!temDado) return "–";
-    if (como === "faixa") return num(min, 1) + " a " + num(max, 1);
-    if (como === "min") return num(min);
-    if (como === "max") return num(max, 1);
-    if (como === "soma") return num(total, 1);
-    return num(soma / n, 0);
-  }
-
-  function regasDaSemana(host) {
-    return eventos.filter(ev => ev[1] === host && /começou a regar/.test(ev[2]));
-  }
-
-  async function carregarRelatorio() {
-    try {
-      ultimoRelatorio = DEMO ? demoRelatorio() : await api("/api/relatorio?dias=7");
-      desenharRelatorio();
-    } catch (e) { definir("relatorioPeriodo", e.message); }
-  }
-
-  function desenharRelatorio() {
-    const r = ultimoRelatorio;
-    if (!r) return;
-    {
-      const dias = r.dias || [];
-      if (!dias.length) return;
-      definir("relatorioPeriodo", "De " + dias[0].dia.split("-").reverse().join("/") + " a " + dias[dias.length - 1].dia.split("-").reverse().join("/"));
-      const hosts = [...new Set(dias.flatMap(d => Object.keys(d.modulos)))];
-      $("relatorioCorpo").innerHTML = hosts.length ? hosts.map(h => {
-        const tipo = tipoDoHost(h), series = SERIES[tipo] || [];
-        const regas = regasDaSemana(h);
-        const linhas = series.map(([s, rot, un, como]) => `<div><span class="suave">${rot}</span><span>${semana(dias, h, s, como)} ${un}</span></div>`);
-        if (tipo === "sabia" || tipo === "sabialite") linhas.push(`<div><span class="suave">Regas</span><span>${regas.length}</span></div>`);
-        const diasComDado = dias.filter(d => d.modulos[h]).length;
-        linhas.push(`<div><span class="suave">Dias com registro</span><span>${diasComDado} de ${dias.length}</span></div>`);
-        return `<div class="relatorio-modulo"><p class="titulo-secao">${texto(nomeDoHost(h))} <small class="suave">${(TIPOS_MODULO[tipo] || {nome: ""}).nome}</small></p><div class="status-lista">${linhas.join("")}</div></div>`;
-      }).join("") : `<p class="suave">Ainda não há registro nesta semana.</p>`;
-    }
   }
 
   function desenharEventos() {
@@ -1512,9 +1875,9 @@ function criarGrafico(id, op) {
   }
 
   registrarGuia("historico", {
-    abrir() { carregarEventos().then(carregarRelatorio); },
+    abrir() { carregarEventos(); if (!relatorioFeito && app.estado) { relatorioFeito = true; relatorio.gerar(); } },
     estado(e) {
-      if (app.pagina === "historico") { desenharRelatorio(); desenharEventos(); }  // nomes dos módulos chegaram
+      if (app.pagina === "historico") { desenharEventos(); if (!relatorioFeito) { relatorioFeito = true; relatorio.gerar(); } }  // nomes dos módulos chegaram
       const r = e.registro;
       if (r) definir("historicoTexto", "O registro de todos os módulos, em planilha. Guardado " + (r.cartao ? "no cartão SD" : "na memória da placa" + (r.uso_pct != null ? " (" + r.uso_pct + "% usada)" : "")) + ", a cada " + r.intervalo_min + " min." + (r.ok === false ? " Atenção: a gravação está falhando." : ""));
     },
@@ -1522,17 +1885,9 @@ function criarGrafico(id, op) {
   });
   $("eventosFiltro").onchange = desenharEventos;
   $("btnConferir").onclick = conferir;
-  $("btnImprimirRelatorio").onclick = () => { document.body.classList.add("imprimindo-relatorio"); window.print(); document.body.classList.remove("imprimindo-relatorio"); };
 
   /* modo demonstração */
   function demoDia(d) { return new Date(Date.now() - d * 86400000).toLocaleDateString("sv"); }
-  function demoRelatorio() {
-    return {dias: [6, 5, 4, 3, 2, 1, 0].map(d => ({dia: demoDia(d), modulos: {
-      joaodebarro: {umidade: [48 + d, 66 - d, 57, 144], bateria_mv: [3880, 4010, 3950, 144]},
-      "joaodebarro-2": {umidade: [27 + d, 44, 35, 144], bateria_mv: [3420, 3500, 3460, 144]},
-      bemtevi: {temperatura: [18.2 + d / 2, 31.4 - d / 3, 24.6, 144], umidade: [41, 92, 66, 144], chuva: [0, d === 2 ? 12.4 : d === 5 ? 3.2 : 0, 0, 144], rajada: [0, 7.5 + d, 2, 144]},
-      sabia: {chuva: [0, d === 2 ? 11.8 : 0, 0, 144], temperatura: [18.6, 31, 24.9, 144], setor: [0, 4, 1, 144]}}}))};
-  }
   function demoEventos() {
     const ag = Date.now(), f = ms => { const d = new Date(ag - ms); return d.toLocaleDateString("sv") + " " + d.toTimeString().slice(0, 5); };
     return {eventos: [
@@ -1573,7 +1928,8 @@ const NOMES_UNIDADE = {"%": "Umidade (%)", "°C": "Temperatura (°C)", mm: "Chuv
 const SERIES_POR_TIPO = {
   joaodebarro: [["umidade", "Umidade do solo", "%"], ["bateria_mv", "Bateria", "mV"]],
   bemtevi: [["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"],
-    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"]],
+    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"],
+    ["raio", "Raios (distância)", "km"], ["raios", "Raios no dia", "raios"]],
   sabia: [["setor", "Setor regando", "setor"], ["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"], ["vento", "Vento", "m/s"]],
   sabialite: [["setor", "Setor regando", "setor"]]
 };
@@ -1735,12 +2091,12 @@ function criarGraficoGeral(raiz, op) {
 
 /* =====================================================================
    NINHO: Ajustes de cada módulo, pela página do Ninho.
-   Cada módulo do Wi-Fi ganha um grupo em Ajustes ("Ajustes do Sabiá do café").
-   A senha do módulo é pedida uma vez e fica guardada no Ninho (POST /api/modulo/senha).
-   Os ajustes vêm do próprio módulo (GET /api/config pelo Ninho: POST /api/modulo)
-   e o formulário é montado a partir deles: serve para o Sabiá, o Sabiá Lite,
-   o Bem-te-vi e o João-de-Barro sem copiar a página de cada um.
-   Salvar: o Sabiá recebe o documento inteiro por PUT; os outros, por POST.
+   Cada módulo do Wi-Fi ganha um grupo em Ajustes ("Ajustes do Sabiá do café"). A senha do
+   módulo é pedida uma vez e fica guardada no Ninho (POST /api/modulo/senha). Com ela, o grupo
+   mostra a TELA DE AJUSTES DO PRÓPRIO MÓDULO, a mesma da página dele, embutida: o Ninho busca
+   a página em /m/<n>/?embutido e repassa cada pedido ao módulo com a senha dele (acesso.cpp).
+   Assim não existe uma segunda cópia dos formulários para ficar diferente.
+   Também dá para copiar os ajustes de um módulo para outro do mesmo tipo.
    ===================================================================== */
 
 // Pede ao módulo i pelo Ninho (o Ninho entra com a senha guardada)
@@ -1752,37 +2108,6 @@ const ehSabia = tipo => tipo === "sabia" || tipo === "sabialite";
 const lerAjustesModulo = m => pedirModulo(m.i, "GET", "/api/config");
 const gravarAjustesModulo = (m, c) => pedirModulo(m.i, ehSabia(m.tipo) ? "PUT" : "POST", "/api/config", c);
 
-// Nomes dos campos (o que não estiver aqui vira um nome a partir da chave)
-const ROTULOS = {
-  // base comum e João-de-Barro
-  nome: "Nome", cultura: "Cultura", profundidade_cm: "Profundidade do sensor (cm)", seco_mV: "Calibração: seco (mV)",
-  molhado_mV: "Calibração: molhado (mV)", encharcado: "Encharcado acima de (%)", atencao: "Atenção abaixo de (%)",
-  critico: "Crítico abaixo de (%)", intervalo_min: "Ler a cada (min)", tempo_ap_min: "Rede própria ligada por (min)",
-  fuso_min: "Fuso (min)", casa_nome: "Wi-Fi da casa", casa_senha: "Senha do Wi-Fi da casa", ap_sempre: "Rede própria sempre ligada",
-  ntp: "Hora pela internet", nuvem: "Enviar ao Drive", nuvem_url: "Endereço do Apps Script", nuvem_min: "Enviar a cada (min)",
-  janelas: "Faixas com Wi-Fi", inicio_min: "Começa (min do dia)", duracao_min: "Dura (min)",
-  // Sabiá
-  balancoHidrico: "Balanço hídrico", adiarPorChuva: "Adiar por chuva", chuvaAdiarMm: "Adiar com chuva acima de (mm)",
-  programas: "Programas", ativo: "Ligado", inicios: "Inícios (HH:MM)", modo: "Modo (semana, impares, pares, intervalo)",
-  dias: "Dias", intervaloDias: "A cada (dias)", inicioIntervalo: "Contar a partir de", minutos: "Minutos por setor",
-  ajustePct: "Ajuste (%)", retomada: "Retomar depois de falta de energia", esperaMin: "Esperar (min)", limiteMin: "Limite (min)",
-  bomba: "Bomba", usar: "Usar a bomba", atrasoLigarS: "Atraso para ligar (s)", atrasoFecharS: "Atraso para fechar (s)",
-  sobreposicaoS: "Sobreposição (s)", pausaEntreSetoresS: "Pausa entre setores (s)", setores: "Setores", tipo: "Tipo",
-  duracaoMin: "Duração padrão (min)", kc: "Kc", taxaMmH: "Taxa (mm/h)", eficienciaPct: "Eficiência (%)",
-  deficitMinMm: "Déficit mínimo (mm)", tempoMaxMin: "Tempo máximo (min)", janela: "Janela (das, até)", fator: "Fator",
-  estacao: "Estação", mmPorBasculada: "mm por basculada", chuvaEfetivaMinMm: "Chuva efetiva mínima (mm)",
-  capacidadeSoloMm: "Capacidade do solo (mm)", latitude: "Latitude", longitude: "Longitude", ajusteTempC: "Ajuste da temperatura (°C)",
-  climaIntervaloMin: "Clima a cada (min)", previsao: "Previsão do tempo", vento: "Vento", limiteMs: "Limite (m/s)",
-  usarRajada: "Usar a rajada", esperaMaxMin: "Espera máxima (min)", esperaExtraMaxMin: "Espera extra máxima (min)",
-  chuva: "Chuva", mm: "mm", horas: "Horas", probPct: "Chance mínima (%)", anemometro: "Anemômetro", msPorHz: "m/s por Hz",
-  relogio: "Relógio", fuso: "Fuso", rede: "Rede", wifiNome: "Wi-Fi da casa", wifiSenha: "Senha do Wi-Fi da casa",
-  apNome: "Nome da rede própria", apSenha: "Senha da rede própria", apSempre: "Rede própria sempre ligada",
-  registro: "Registro", drive: "Enviar ao Drive", driveUrl: "Endereço do Apps Script", envioHoras: "Enviar a cada (h)",
-  diasNoCartao: "Dias no cartão", display: "Tela", luzSegundos: "Luz da tela (s)", travarComandos: "Travar os comandos da tela",
-  seguranca: "Segurança", sessaoMin: "Sessão (min)", novaSenha: "Senha nova"
-};
-const OCULTOS = new Set(["ap_nome"]);  // só informação, o módulo não grava
-const DIAS_SEMANA = ["D", "S", "T", "Q", "Q", "S", "S"];
 // O que não se copia de um módulo para outro (cada um tem o seu)
 const NAO_COPIAR = {
   sabia: ["rede", "seguranca", "registro.driveUrl", "estacao.latitude", "estacao.longitude"],
@@ -1791,7 +2116,6 @@ const NAO_COPIAR = {
   bemtevi: ["nome", "casa_nome", "ap_nome", "nuvem_url"]
 };
 
-const rotulo = k => ROTULOS[k] || String(k).replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
 const pegar = (o, caminho) => caminho.split(".").reduce((v, k) => v == null ? undefined : v[k], o);
 function por(o, caminho, valor) {
   const ks = caminho.split("."), ultimo = ks.pop();
@@ -1800,86 +2124,74 @@ function por(o, caminho, valor) {
 }
 const copiaFunda = o => JSON.parse(JSON.stringify(o));
 
-function nomeDoItem(k, item, n) {
-  if (k === "programas") return "Programa " + "ABCDEFGH"[n];
-  if (k === "setores") return (item && item.nome) || "Setor " + (n + 1);
-  if (k === "janelas") return "Faixa " + (n + 1);
-  return "Item " + (n + 1);
-}
-
-// Um campo simples. data-c = caminho no JSON; data-t = tipo (b, n, s, z = pode ser vazio/null)
-function campoSimples(caminho, k, v, rot) {
-  const id = "am-" + caminho.replace(/\./g, "-");
-  const r = rot == null ? rotulo(k) : rot;
-  if (typeof v === "boolean")
-    return `<label class="interruptor"><span><b>${texto(r)}</b></span><input type="checkbox" id="${id}" data-c="${caminho}" data-t="b"${v ? " checked" : ""}></label>`;
-  const senha = /senha/i.test(k);
-  const tipo = typeof v === "number" ? "n" : v == null ? "z" : "s";
-  const atributos = tipo === "n" ? `type="number" step="any" inputmode="decimal"` : senha ? `type="password" autocomplete="new-password" placeholder="(manter a atual)"` : `type="text"`;
-  return `<div class="campo"><label for="${id}">${texto(r)}</label><input ${atributos} id="${id}" data-c="${caminho}" data-t="${tipo}" value="${senha || v == null ? "" : texto(v)}"></div>`;
-}
-
-function montarCampos(o, base) {
-  return Object.keys(o).filter(k => !OCULTOS.has(k)).map(k => {
-    const v = o[k], caminho = base ? base + "." + k : k;
-    if (Array.isArray(v)) {
-      if (v.every(x => x === null || typeof x !== "object")) {
-        if (k === "dias" && v.length === 7)
-          return `<div class="campo"><span class="rotulo">${rotulo(k)}</span><div class="dias">${v.map((x, n) =>
-            `<label><input type="checkbox" data-c="${caminho}.${n}" data-t="d"${x ? " checked" : ""}>${DIAS_SEMANA[n]}</label>`).join("")}</div></div>`;
-        return `<div class="campo"><span class="rotulo">${rotulo(k)}</span><div class="vetor">${v.map((x, n) =>
-          campoSimples(caminho + "." + n, k, x, k === "minutos" ? String(n + 1) : "")).join("")}</div></div>`;
-      }
-      return `<div class="subgrupo"><p class="titulo-secao">${rotulo(k)}</p>${v.map((item, n) =>
-        `<details class="item-ajuste"><summary>${texto(nomeDoItem(k, item, n))}</summary><div class="campos">${montarCampos(item, caminho + "." + n)}</div></details>`).join("")}</div>`;
-    }
-    if (v && typeof v === "object") return `<details class="item-ajuste"><summary>${rotulo(k)}</summary><div class="campos">${montarCampos(v, caminho)}</div></details>`;
-    return campoSimples(caminho, k, v);
-  }).join("");
-}
-
-function lerCampos(caixa, original) {
-  const c = copiaFunda(original);
-  caixa.querySelectorAll("[data-c]").forEach(el => {
-    const t = el.dataset.t, s = el.value.trim();
-    let v;
-    if (t === "b") v = el.checked;
-    else if (t === "d") v = el.checked ? 1 : 0;
-    else if (t === "n") v = s === "" ? pegar(original, el.dataset.c) : Number(s.replace(",", "."));
-    else if (t === "z") v = s === "" ? null : isNaN(Number(s.replace(",", "."))) ? s : Number(s.replace(",", "."));
-    else v = s;
-    por(c, el.dataset.c, v);
-  });
-  return c;
-}
-
 /* --------------------------- grupos na página --------------------------- */
-const ajustesCarregados = {};  // i -> config original do módulo
 
 function modulosDoWifi() { return ((app.estado && app.estado.todos) || []).filter(m => m.via === "wifi"); }
 function moduloPorI(i) { return modulosDoWifi().find(m => m.i === i); }
+
+// Ajustes › "Configurar módulos": um cartão por módulo. Tocar abre a TELA DAQUELE MÓDULO, que ocupa a
+// área dos Ajustes (os outros grupos somem até voltar por "‹ Ajustes").
+let moduloAberto = null;  // i do módulo cuja tela está aberta
 
 function desenharGruposModulos() {
   const caixa = $("ajustesDosModulos");
   if (!caixa) return;
   const ms = modulosDoWifi();
-  // tira os que sumiram
-  caixa.querySelectorAll("details[data-i]").forEach(d => { if (!ms.some(m => m.i === Number(d.dataset.i))) d.remove(); });
-  for (const m of ms) {
-    let d = caixa.querySelector(`details[data-i="${m.i}"]`);
-    const tipo = (TIPOS_MODULO[m.tipo] || {nome: "módulo"}).nome;
-    if (!d) {
-      d = document.createElement("details");
-      d.className = "grupo";
-      d.dataset.i = m.i;
-      d.innerHTML = `<summary><span></span></summary><div class="campos corpo-modulo"></div>`;
-      d.addEventListener("toggle", () => { if (d.open) abrirGrupoModulo(m.i); });
-      caixa.appendChild(d);
-    }
-    d.querySelector("summary span").innerHTML = `${texto(m.nome)}<small>ajustes do ${tipo}${m.no_ar ? "" : " · fora do ar"}</small>`;
-    d.dataset.senha = m.senha ? "1" : "";
+  caixa.innerHTML = `<p class="titulo-secao" style="margin:6px 2px 0">Configurar módulos</p>` + (ms.length ? `<div class="cartoes-config">${ms.map(m => `
+    <button type="button" class="cartao config-modulo${m.no_ar ? "" : " fora"}" data-abrir="${m.i}">
+      <span><b>${texto(m.nome)}</b><span class="suave pequeno">${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}${m.no_ar ? "" : " · fora do ar"}${m.senha ? "" : " · falta a senha"}</span></span>
+      <span class="seta" aria-hidden="true">›</span></button>`).join("")}</div>`
+    : `<p class="suave pequeno">Nenhum módulo no Wi-Fi ainda.</p>`);
+  if (moduloAberto != null) {
+    const m = moduloPorI(moduloAberto);
+    if (!m) fecharTelaModulo();
+    else definir("telaModuloInfo", (TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome + (m.no_ar ? " · no ar" : " · fora do ar") + (m.ip ? " · " + m.ip : ""));
   }
 }
+
+function telaModulo() {
+  let t = $("telaModulo");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "telaModulo";
+    t.className = "tela-modulo-caixa oculto";
+    t.dataset.solto = "";
+    t.innerHTML = `<div class="cabeca-modulo"><button type="button" class="btn contorno voltar" data-acao="voltar">‹ Ajustes</button>
+      <div><h3 id="telaModuloNome"></h3><p class="suave pequeno" id="telaModuloInfo"></p></div></div>
+      <div class="corpo-modulo"></div>`;
+    $("formAjustes").appendChild(t);
+    t.addEventListener("click", cliqueTelaModulo);
+  }
+  return t;
+}
+
+function abrirTelaModulo(i) {
+  const m = moduloPorI(i);
+  if (!m) return;
+  moduloAberto = i;
+  const t = telaModulo();
+  definir("telaModuloNome", m.nome);
+  definir("telaModuloInfo", (TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome + (m.no_ar ? " · no ar" : " · fora do ar") + (m.ip ? " · " + m.ip : ""));
+  $("formAjustes").classList.add("vendo-modulo");
+  t.classList.remove("oculto");
+  $("tituloPagina").textContent = "Ajustes · " + m.nome;
+  abrirGrupoModulo(i, true);
+  window.scrollTo(0, 0);
+}
+
+function fecharTelaModulo() {
+  moduloAberto = null;
+  const t = $("telaModulo");
+  if (t) { t.classList.add("oculto"); t.querySelector(".corpo-modulo").innerHTML = ""; }
+  $("formAjustes").classList.remove("vendo-modulo");
+  if (app.pagina === "ajustes") $("tituloPagina").textContent = "Ajustes";
+}
+
+if ($("ajustesDosModulos")) $("ajustesDosModulos").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-abrir]");
+  if (b) abrirTelaModulo(Number(b.dataset.abrir));
+});
+window.addEventListener("hashchange", () => { if (moduloAberto != null) fecharTelaModulo(); });
 
 function formSenha(m, erro) {
   return `<p class="ajuda">Digite a senha dos Ajustes do ${texto(m.nome)} (a mesma da página dele). O Ninho guarda e não pede de novo.</p>
@@ -1888,51 +2200,60 @@ function formSenha(m, erro) {
     <button type="button" class="btn" data-acao="senha">Guardar a senha</button>`;
 }
 
+// Na demonstração (arquivo aberto no computador) a tela vem do arquivo de demonstração do
+// módulo, se estiver na mesma pasta: sabia.html, sabia-lite.html, bem-te-vi.html, joao-de-barro.html.
+const ARQUIVO_DEMO = {sabia: "sabia.html", sabialite: "sabia-lite.html", bemtevi: "bem-te-vi.html", joaodebarro: "joao-de-barro.html"};
+const enderecoTela = m => DEMO ? ARQUIVO_DEMO[m.tipo] + "?embutido" : "m/" + m.i + "/?embutido";
+
+// A tela embutida cresce com o conteúdo (é do mesmo endereço do Ninho, então dá para medir).
+function ajustarAltura(f) {
+  try {
+    const doc = f.contentDocument;
+    if (!doc || !doc.body) return;
+    // Mede o conteúdo (a página tem altura mínima de "tela cheia", que não serve aqui)
+    const conteudo = doc.querySelector(".conteudo") || doc.body;
+    const medir = () => { f.style.height = Math.max(200, Math.ceil(conteudo.getBoundingClientRect().height) + 8) + "px"; };
+    medir();
+    if (!f.observador) { f.observador = new ResizeObserver(medir); f.observador.observe(conteudo); }
+  } catch (e) {}  // arquivo de outra pasta na demonstração: fica a altura fixa
+}
+
 async function abrirGrupoModulo(i, forcar) {
   const m = moduloPorI(i);
-  const d = $("ajustesDosModulos").querySelector(`details[data-i="${i}"]`);
-  if (!m || !d) return;
-  const corpo = d.querySelector(".corpo-modulo");
+  if (!m || moduloAberto !== i) return;
+  const corpo = telaModulo().querySelector(".corpo-modulo");
   if (!m.senha) { corpo.innerHTML = formSenha(m); return; }
-  if (ajustesCarregados[i] && !forcar) return;
-  corpo.innerHTML = `<p class="suave">Lendo os ajustes do ${texto(m.nome)}…</p>`;
-  try {
-    const c = await lerAjustesModulo(m);
-    ajustesCarregados[i] = c;
-    const outros = modulosDoWifi().filter(o => o.tipo === m.tipo && o.i !== m.i);
-    corpo.innerHTML = `<div class="editor-modulo">${montarCampos(c, "")}</div>
-      <div class="downloads">
-        <button type="button" class="btn" data-acao="salvar">Salvar no ${texto(m.nome)}</button>
-        <button type="button" class="btn contorno" data-acao="recarregar">Ler de novo</button>
-      </div>
-      ${outros.length ? `<div class="duas"><div class="campo"><label for="amCopiar${i}">Copiar estes ajustes para</label><select id="amCopiar${i}">${outros.map(o => `<option value="${o.i}">${texto(o.nome)}</option>`).join("")}</select></div>
-        <div class="campo"><span class="rotulo">&nbsp;</span><button type="button" class="btn contorno" data-acao="copiar">Copiar</button></div></div>
-        <p class="ajuda">Nome, Wi-Fi, senhas, endereço do Drive e calibração do sensor não são copiados: cada módulo fica com os seus.</p>` : ""}
-      <div class="downloads">${m.ip ? `<a class="btn contorno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele</a>` : ""}
-        <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button></div>`;
-  } catch (e) {
-    corpo.innerHTML = /senha/.test(e.message) ? formSenha(m, e.message) : `<div class="aviso erro">${texto(e.message)}</div><button type="button" class="btn contorno" data-acao="recarregar">Tentar de novo</button>`;
-  }
+  if (corpo.querySelector("iframe") && !forcar) return;
+  const outros = modulosDoWifi().filter(o => o.tipo === m.tipo && o.i !== m.i);
+  corpo.innerHTML = `<iframe class="tela-modulo" title="Ajustes do ${texto(m.nome)}" src="${enderecoTela(m)}"></iframe>
+    ${DEMO ? `<p class="ajuda">Demonstração: a tela vem de ${ARQUIVO_DEMO[m.tipo]} (ponha o arquivo na mesma pasta). Na placa, vem do próprio módulo, pelo Ninho.</p>` : ""}
+    ${outros.length ? `<div class="duas"><div class="campo"><label for="amCopiar${i}">Copiar os ajustes deste para</label><select id="amCopiar${i}">${outros.map(o => `<option value="${o.i}">${texto(o.nome)}</option>`).join("")}</select></div>
+      <div class="campo"><span class="rotulo">&nbsp;</span><button type="button" class="btn contorno" data-acao="copiar">Copiar</button></div></div>
+      <p class="ajuda">Nome, Wi-Fi, senhas, endereço do Drive e calibração do sensor não são copiados: cada módulo fica com os seus.</p>` : ""}
+    <div class="downloads">${m.ip ? `<a class="btn contorno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele</a>` : ""}
+      <button type="button" class="btn contorno" data-acao="recarregar">Ler de novo</button>
+      <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button></div>`;
+  const f = corpo.querySelector("iframe");
+  f.addEventListener("load", () => ajustarAltura(f));
 }
 
 async function copiarAjustes(origem, destinoI) {
   const destino = moduloPorI(destinoI);
   if (!destino) return;
-  const caixa = $("ajustesDosModulos").querySelector(`details[data-i="${origem.i}"] .editor-modulo`);
-  const novo = lerCampos(caixa, ajustesCarregados[origem.i]);
+  const novo = await lerAjustesModulo(origem);
   const dele = await lerAjustesModulo(destino);
   for (const caminho of NAO_COPIAR[origem.tipo] || []) {
     const v = pegar(dele, caminho);
     try { por(novo, caminho, v === undefined ? undefined : copiaFunda(v)); } catch (e) {}
   }
   await gravarAjustesModulo(destino, novo);
-  delete ajustesCarregados[destinoI];
 }
 
-if ($("ajustesDosModulos")) $("ajustesDosModulos").addEventListener("click", async ev => {
+async function cliqueTelaModulo(ev) {
   const b = ev.target.closest("button[data-acao]");
   if (!b) return;
-  const d = b.closest("details[data-i]"), i = Number(d.dataset.i), m = moduloPorI(i);
+  if (b.dataset.acao === "voltar") return fecharTelaModulo();
+  const i = moduloAberto, m = moduloPorI(i);
   if (!m) return;
   const acao = b.dataset.acao;
   try {
@@ -1941,11 +2262,6 @@ if ($("ajustesDosModulos")) $("ajustesDosModulos").addEventListener("click", asy
       if (!senha) return toast("Digite a senha do módulo.");
       await api("/api/modulo/senha", {i, senha});
       m.senha = true; toast("Senha guardada.");
-      abrirGrupoModulo(i, true);
-    } else if (acao === "salvar") {
-      const c = lerCampos(d.querySelector(".editor-modulo"), ajustesCarregados[i]);
-      await gravarAjustesModulo(m, c);
-      toast("Ajustes salvos no " + m.nome + ".");
       abrirGrupoModulo(i, true);
     } else if (acao === "recarregar") {
       abrirGrupoModulo(i, true);
@@ -1956,11 +2272,11 @@ if ($("ajustesDosModulos")) $("ajustesDosModulos").addEventListener("click", asy
       });
     } else if (acao === "sair") {
       await api("/api/modulo/sair", {i});
-      m.senha = false; delete ajustesCarregados[i];
+      m.senha = false;
       toast("Senha esquecida."); abrirGrupoModulo(i, true);
     }
   } catch (e) { toast(e.message); }
-});
+}
 
 aoClicar("btnHoraTodos", async () => {
   try { await api("/api/modulos/hora", {}); toast("Passando a hora do Ninho para os módulos…"); } catch (e) { toast(e.message); }
@@ -2092,6 +2408,360 @@ function demoAndamento() {
   });
   return {ocupado: itens.some(x => x.estado !== "pronto"), itens};
 }
+
+
+/* =====================================================================
+   NINHO: relatório do período (Histórico › Relatório), no modelo aprovado em 13/12/2026:
+   resumo com destaques, clima, solo, irrigação, ocorrências, módulos e anotações, em A4.
+
+   De onde vem cada coisa:
+   - GET /api/relatorio?desde=AAAA-MM-DD&ate=AAAA-MM-DD (até 62 dias)
+       {dias: [{dia, modulos: {host: {serie: [min, max, media, n]}}}]}: clima, chuva (o maior total do dia),
+       solo e bateria de cada dia, do registro do Ninho.
+   - GET /api/eventos?desde=&ate=: linha do tempo do Ninho. As regas saem dos eventos "setor N começou a
+     regar" e "setor N parou", que o Ninho anota na hora; as ocorrências, dos outros eventos.
+   - GET /api/historico?serie=raios|raio_min: raios de cada dia (o Ninho pede ao Bem-te-vi).
+   - Nomes e tipos dos setores: o /api/config de cada Sabiá (pela senha guardada), se der.
+   O relatório é montado como uma página à parte (prévia num iframe), que imprime sozinha em A4.
+   ===================================================================== */
+const relatorio = (() => {
+  const LIMITES_PADRAO = {encharcado: 85, atencao: 45, critico: 30};
+  const CORES = {tmax: "#B7791F", tmin: "#2B6CA3", chuva: "#2B6CA3", vento: "#2C7A7B", rajada: "#9C4221", umidade: "#2F855A", raio: "#C05621", rega: "#2F6B4F"};
+  const SOLO_CORES = ["#1B2A22", "#8A5A2B", "#6B46C1", "#2C7A7B", "#9C4221"];
+  const DIA_MS = 86400000;
+  let periodo = {tipo: "7d"};
+
+  const dataIso = d => d.toLocaleDateString("sv");  // AAAA-MM-DD na hora local
+  const ddmm = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+  const ddmmaaaa = iso => ddmm(iso) + "/" + iso.slice(0, 4);
+  const diaCurto = iso => new Date(iso + "T12:00").toLocaleDateString("pt-BR", {weekday: "short"}).replace(".", "");
+  const esc = texto;
+  const n1 = v => num(v, v % 1 ? 1 : 0);
+
+  function intervalo() {
+    const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+    if (periodo.tipo === "30d") return [dataIso(new Date(hoje - 29 * DIA_MS)), dataIso(hoje)];
+    if (periodo.tipo === "mes") {
+      const ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1, 12), fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0, 12);
+      return [dataIso(ini), dataIso(fim)];
+    }
+    if (periodo.tipo === "datas" && periodo.desde && periodo.ate) return [periodo.desde, periodo.ate];
+    return [dataIso(new Date(hoje - 6 * DIA_MS)), dataIso(hoje)];
+  }
+
+  /* ------------------------------ dados ------------------------------ */
+  async function buscar(desde, ate) {
+    const t0 = new Date(desde + "T00:00").getTime() / 1000, t1 = new Date(ate + "T23:59:59").getTime() / 1000;
+    const [rel, ev, raios, raioMin] = await Promise.all([
+      DEMO ? demoRelatorio(desde, ate) : api(`/api/relatorio?desde=${desde}&ate=${ate}`),
+      (DEMO ? Promise.resolve(demoEventos(desde, ate)) : api(`/api/eventos?desde=${desde}&ate=${ate}`)).catch(() => ({eventos: []})),
+      api(`/api/historico?serie=raios&desde=${Math.floor(t0)}&ate=${Math.floor(t1)}`).catch(() => ({pontos: []})),
+      api(`/api/historico?serie=raio_min&desde=${Math.floor(t0)}&ate=${Math.floor(t1)}`).catch(() => ({pontos: []}))
+    ]);
+    const porDia = pontos => { const m = {}; for (const [t, v] of pontos || []) m[dataIso(new Date(t * 1000))] = v / 10; return m; };
+    return {dias: rel.dias || [], eventos: (ev.eventos || []).slice().reverse(), raios: porDia(raios.pontos), raioMin: porDia(raioMin.pontos)};
+  }
+
+  const todos = () => (app.estado && app.estado.todos) || [];
+  function tipoDoHost(host) {
+    const m = todos().find(x => x.host === host);
+    if (m) return m.tipo;
+    const r = /^radio-(\w+)-/.exec(host);
+    return r ? TIPO_DO_RADIO[r[1]] : (Object.keys(TIPOS_MODULO).find(t => host.replace(/[-\d].*$/, "") === t) || "outro");
+  }
+  function nomeDoHost(host) {
+    const m = todos().find(x => x.host === host);
+    if (m) return m.nome;
+    const r = /^radio-(\w+)-(\d+)$/.exec(host);
+    return r ? ({solo: "Sensor", clima: "Estação", rega: "Sabiá Lite"}[r[1]] || "Módulo") + " " + r[2] + " (rádio)" : host;
+  }
+  const valor = (d, host, serie, k) => { const v = d.modulos[host] && d.modulos[host][serie]; return v ? Number(v[k]) : null; };
+
+  // Regas a partir dos eventos do Ninho: começo e fim de cada setor, por controlador.
+  function regas(eventos) {
+    const porHost = {};
+    const abertas = {};
+    for (const [quando, host, txt] of eventos) {
+      const t = new Date(quando.replace(" ", "T")).getTime();
+      let m = /setor (\d+) começou a regar \((\d+) min\)/.exec(txt);
+      const h = porHost[host] = porHost[host] || {setores: {}, porDia: {}};
+      if (m) { abertas[host + "|" + m[1]] = {t, plano: Number(m[2])}; continue; }
+      m = /setor (\d+) parou/.exec(txt);
+      if (!m) continue;
+      const a = abertas[host + "|" + m[1]];
+      if (!a) continue;
+      delete abertas[host + "|" + m[1]];
+      const minutos = Math.max(1, Math.round((t - a.t) / 60000));
+      const s = h.setores[m[1]] = h.setores[m[1]] || {regas: 0, minutos: 0};
+      s.regas++; s.minutos += minutos;
+      const dia = dataIso(new Date(a.t));
+      h.porDia[dia] = (h.porDia[dia] || 0) + minutos;
+    }
+    for (const k of Object.keys(porHost)) if (!Object.keys(porHost[k].setores).length) delete porHost[k];
+    return porHost;
+  }
+
+  /* ----------------------------- desenho ----------------------------- */
+  function grafico(dias, series, op = {}) {
+    const w = op.w || 680, h = op.h || 170, E = 40, D = 8, T = 12, B = 22, L = w - E - D, A = h - T - B, n = dias.length;
+    const vals = series.flatMap(s => s.v.filter(v => v != null));
+    // Escala "redonda" (a mesma dos gráficos da página, escalaAuto em grafico.js), quando não vem pronta
+    let lo = op.min, hi = op.max, marcas;
+    if (lo == null || hi == null) {
+      const a = vals.length ? Math.min(...vals) : 0, b = vals.length ? Math.max(...vals) : 1;
+      const e = escalaAuto(lo != null ? lo : a - (op.folga || 1), hi != null ? hi : b + (op.folga || 1), op.min === 0);
+      lo = e.min; hi = e.max; marcas = e.marcas;
+    } else marcas = [0, 1, 2, 3, 4].map(k => lo + k * (hi - lo) / 4);
+    const X = i => E + (i + 0.5) * L / n, Y = v => T + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * A;
+    let s = `<svg viewBox="0 0 ${w} ${h}" class="g">`;
+    for (const f of op.faixas || []) s += `<rect x="${E}" y="${Y(f[1])}" width="${L}" height="${Y(f[0]) - Y(f[1])}" fill="${f[2]}" opacity=".12"/>`;
+    for (const v of marcas)
+      s += `<line x1="${E}" x2="${w - D}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E6E2D6"/><text x="${E - 5}" y="${Y(v) + 4}" text-anchor="end">${rotuloEixo(v)}</text>`;
+    const pulo = n <= 10 ? 1 : n <= 16 ? 2 : n <= 31 ? 3 : 7;
+    dias.forEach((d, i) => { if (i % pulo === 0) s += `<text x="${X(i)}" y="${h - 6}" text-anchor="middle">${n <= 7 ? diaCurto(d) : ddmm(d)}</text>`; });
+    for (const m of op.marcas || []) s += `<line x1="${E}" x2="${w - D}" y1="${Y(m[0])}" y2="${Y(m[0])}" stroke="${m[1]}" stroke-width="1.4"/><text x="${w - D - 4}" y="${Y(m[0]) - 4}" text-anchor="end" fill="${m[1]}" font-weight="600">${m[2]}</text>`;
+    series.forEach((se, j) => {
+      if (op.barras) {
+        const bw = L / n * 0.62 / series.length;
+        se.v.forEach((v, i) => {
+          if (v == null) return;
+          const x = X(i) - L / n * 0.31 + j * bw;
+          s += `<rect x="${x.toFixed(1)}" y="${Y(v).toFixed(1)}" width="${Math.max(1, bw - 1.5).toFixed(1)}" height="${(Y(lo) - Y(v)).toFixed(1)}" rx="2" fill="${se.cor}"/>`;
+          if (v && series.length === 1 && n <= 14) s += `<text x="${(x + bw / 2).toFixed(1)}" y="${(Y(v) - 4).toFixed(1)}" text-anchor="middle" fill="#1B2A22">${n1(v)}</text>`;
+        });
+      } else {
+        let caminho = "", antes = false;
+        se.v.forEach((v, i) => { if (v == null) { antes = false; return; } caminho += (antes ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); antes = true; });
+        s += `<path d="${caminho}" fill="none" stroke="${se.cor}" stroke-width="2.2" stroke-linejoin="round"/>`;
+        if (n <= 31) se.v.forEach((v, i) => { if (v != null) s += `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${n <= 14 ? 3 : 2}" fill="#fff" stroke="${se.cor}" stroke-width="2"/>`; });
+      }
+    });
+    s += "</svg>";
+    if (series.length > 1 || op.legenda) s += `<div class="leg">${series.map(se => `<span><i style="background:${se.cor}"></i>${esc(se.nome)}</span>`).join("")}</div>`;
+    return s;
+  }
+  const cartaoNum = (titulo, v, un, sub) => `<div class="num"><p>${titulo}</p><b>${v}<small> ${un}</small></b>${sub ? `<p class="s">${sub}</p>` : ""}</div>`;
+  const semDado = texto => `<p class="vazio">${texto}</p>`;
+
+  function montar(desde, ate, dados) {
+    const dias = [];
+    for (let t = new Date(desde + "T12:00"); dataIso(t) <= ate; t = new Date(t.getTime() + DIA_MS)) dias.push(dataIso(t));
+    const doDia = Object.fromEntries(dados.dias.map(d => [d.dia, d]));
+    const hosts = [...new Set(dados.dias.flatMap(d => Object.keys(d.modulos)))];
+    const estacao = hosts.find(h => tipoDoHost(h) === "bemtevi") || hosts.find(h => tipoDoHost(h) === "sabia");
+    const solos = hosts.filter(h => tipoDoHost(h) === "joaodebarro");
+    const serie = (host, s, k) => dias.map(d => doDia[d] ? valor(doDia[d], host, s, k) : null);
+    const L = (app.estado && app.estado.solo_limites) || LIMITES_PADRAO;
+    const faixa = u => u >= L.encharcado ? "encharcado" : u >= L.atencao ? "ideal" : u >= L.critico ? "atencao" : "critico";
+    const NOME_FAIXA = {encharcado: "encharcado", ideal: "ideal", atencao: "atenção", critico: "crítico"};
+    const CLASSE = {encharcado: "ag", ideal: "ok", atencao: "at", critico: "cr"};
+
+    // Clima
+    const tmax = estacao ? serie(estacao, "temperatura", 1) : [], tmin = estacao ? serie(estacao, "temperatura", 0) : [];
+    const chuva = estacao ? serie(estacao, "chuva", 1) : [];
+    const vento = estacao ? serie(estacao, "vento", 2) : [], rajada = estacao ? serie(estacao, "rajada", 1) : [];
+    const umidAr = estacao ? serie(estacao, "umidade", 2) : [];
+    const raios = dias.map(d => dados.raios[d] != null ? dados.raios[d] : null);
+    const temRaios = raios.some(v => v != null);
+    const somar = a => a.reduce((x, v) => x + (v || 0), 0);
+    const chuvaTotal = somar(chuva), diasChuva = chuva.filter(v => v >= 1).length;
+    const tVals = tmax.concat(tmin).filter(v => v != null), tMed = estacao ? serie(estacao, "temperatura", 2).filter(v => v != null) : [];
+    const raiosTotal = somar(raios), raioPerto = Math.min(...Object.values(dados.raioMin), Infinity);
+
+    // Rega
+    const rg = regas(dados.eventos);
+    const minutosRega = Object.values(rg).reduce((x, h) => x + Object.values(h.setores).reduce((y, s) => y + s.minutos, 0), 0);
+    const nRegas = Object.values(rg).reduce((x, h) => x + Object.values(h.setores).reduce((y, s) => y + s.regas, 0), 0);
+    const pulados = dados.eventos.filter(e => /pul|adiad/i.test(e[2])).length;
+
+    // Destaques (frases montadas dos dados)
+    const destaques = [];
+    if (estacao) {
+      if (chuvaTotal >= 1) {
+        const i = chuva.indexOf(Math.max(...chuva.filter(v => v != null)));
+        destaques.push(`<b>Choveu ${n1(chuvaTotal)} mm</b> em ${diasChuva} ${diasChuva === 1 ? "dia" : "dias"}; o dia mais chuvoso foi ${diaCurto(dias[i])} ${ddmm(dias[i])} (${n1(chuva[i])} mm).`);
+      } else destaques.push(`<b>Não choveu</b> no período.`);
+    }
+    for (const h of solos) {
+      const contagem = {};
+      serie(h, "umidade", 2).forEach(v => { if (v != null) contagem[faixa(v)] = (contagem[faixa(v)] || 0) + 1; });
+      const ruins = ["critico", "atencao", "encharcado"].filter(f => contagem[f]);
+      destaques.push(`<b>${esc(nomeDoHost(h))}</b>: ` + (ruins.length ? ruins.map(f => `<span class="${CLASSE[f]}">${NOME_FAIXA[f]}</span> em ${contagem[f]} ${contagem[f] === 1 ? "dia" : "dias"}`).join(", ") + (contagem.ideal ? `, ideal nos outros ${contagem.ideal}` : "") + "." : `faixa <span class="ok">ideal</span> o período todo.`));
+    }
+    if (temRaios && raiosTotal) destaques.push(`<b>${num(raiosTotal)} raios</b> detectados${isFinite(raioPerto) ? `, o mais perto ${raioPerto <= 1 ? "em cima" : "a " + num(raioPerto) + " km"}` : ""}.`);
+    const energia = dados.eventos.filter(e => /faltou energia/.test(e[2])).length;
+    if (energia) destaques.push(`<b>${energia} ${energia === 1 ? "falta" : "faltas"} de energia</b> durante a rega.`);
+    const caidas = dados.eventos.filter(e => /parou de responder/.test(e[2]));
+    if (caidas.length) destaques.push(`Módulos que pararam de responder: ${[...new Set(caidas.map(e => esc(nomeDoHost(e[1]))))].join(", ")} (${caidas.length} ${caidas.length === 1 ? "vez" : "vezes"}).`);
+    if (minutosRega) destaques.push(`<b>${num(minutosRega / 60, 1)} h de rega</b> em ${nRegas} ${nRegas === 1 ? "rega" : "regas"}.`);
+
+    const nDias = dias.length;
+    let p1 = `<div class="topo"><div><span class="marca">NINHO</span><h1>Relatório ${nDias === 7 ? "da semana" : nDias >= 28 && nDias <= 31 ? "do mês" : "do período"}</h1><p>${esc((app.estado && app.estado.nome) || "Ninho")}</p></div>
+      <div style="text-align:right"><p><b>${ddmmaaaa(desde)} a ${ddmmaaaa(ate)}</b> · ${nDias} ${nDias === 1 ? "dia" : "dias"}</p><p>gerado em ${new Date().toLocaleString("pt-BR", {dateStyle: "short", timeStyle: "short"})}</p></div></div>
+      <h2>Resumo</h2><div class="nums">
+      ${cartaoNum("Chuva no período", estacao ? n1(chuvaTotal) : "–", "mm", estacao ? `${diasChuva} ${diasChuva === 1 ? "dia" : "dias"} com chuva` : "sem estação")}
+      ${cartaoNum("Rega", minutosRega ? num(minutosRega / 60, 1) : "–", "h", minutosRega ? `${nRegas} regas${pulados ? ` · ${pulados} adiadas` : ""}` : "sem regas registradas")}
+      ${cartaoNum("Temperatura", tVals.length ? `${num(Math.min(...tVals))}–${num(Math.max(...tVals))}` : "–", "°C", tMed.length ? `média ${num(tMed.reduce((a, b) => a + b, 0) / tMed.length)} °C` : "")}
+      ${cartaoNum("Raios", temRaios ? num(raiosTotal) : "–", "", temRaios && isFinite(raioPerto) ? `o mais perto ${raioPerto <= 1 ? "em cima" : "a " + num(raioPerto) + " km"}` : temRaios ? "" : "sem detector")}
+      </div>${destaques.length ? `<ul class="destaques">${destaques.map(d => `<li>${d}</li>`).join("")}</ul>` : ""}
+      <h2>Clima${estacao ? ` <small>${esc(nomeDoHost(estacao))}</small>` : ""}</h2>`;
+    if (!estacao) p1 += semDado("Nenhuma estação registrada no período.");
+    else {
+      p1 += `<h3>Temperatura máxima e mínima (°C)</h3>${grafico(dias, [{v: tmax, cor: CORES.tmax, nome: "Máxima"}, {v: tmin, cor: CORES.tmin, nome: "Mínima"}])}
+        <div class="duas"><div><h3>Chuva por dia (mm)</h3>${grafico(dias, [{v: chuva, cor: CORES.chuva}], {w: 330, h: 150, barras: true, min: 0})}</div>
+        <div><h3>Vento médio e rajada máxima (m/s)</h3>${grafico(dias, [{v: vento, cor: CORES.vento, nome: "Vento médio"}, {v: rajada, cor: CORES.rajada, nome: "Rajada"}], {w: 330, h: 150, min: 0})}</div></div>
+        <div class="duas"><div><h3>Umidade do ar média (%)</h3>${grafico(dias, [{v: umidAr, cor: CORES.umidade}], {w: 330, h: 140})}</div>
+        <div><h3>Raios por dia</h3>${temRaios ? grafico(dias, [{v: raios, cor: CORES.raio}], {w: 330, h: 140, barras: true, min: 0}) : semDado("Sem detector de raios.")}</div></div>`;
+    }
+
+    // Solo
+    let p2 = `<h2 style="margin-top:0">Solo <small>João-de-Barro</small></h2>`;
+    if (!solos.length) p2 += semDado("Nenhum sensor de solo registrado no período.");
+    else {
+      p2 += `<p class="nota">Umidade média de cada dia, com as faixas de umidade.</p>` + grafico(dias, solos.map((h, i) => ({v: serie(h, "umidade", 2), cor: SOLO_CORES[i % 5], nome: nomeDoHost(h)})), {min: 0, max: 100, legenda: true,
+        faixas: [[L.encharcado, 100, "#2B6CA3"], [L.atencao, L.encharcado, "#2F6B4F"], [L.critico, L.atencao, "#B7791F"], [0, L.critico, "#B42318"]],
+        marcas: [[L.encharcado, "#2B6CA3", "Encharcado"], [L.atencao, "#B7791F", "Atenção"], [L.critico, "#B42318", "Crítico"]]});
+      p2 += `<table><tr><th>Sensor</th><th class="n">Média</th><th class="n">Mín.</th><th class="n">Máx.</th><th>Dias em cada faixa</th><th class="n">Bateria (mín.)</th></tr>` + solos.map(h => {
+        const med = serie(h, "umidade", 2).filter(v => v != null), mn = serie(h, "umidade", 0).filter(v => v != null), mx = serie(h, "umidade", 1).filter(v => v != null);
+        const bat = serie(h, "bateria_mv", 0).filter(v => v != null);
+        const c = {}; med.forEach(v => { c[faixa(v)] = (c[faixa(v)] || 0) + 1; });
+        const vmin = bat.length ? Math.min(...bat) : null;
+        return `<tr><td><b>${esc(nomeDoHost(h))}</b></td><td class="n">${med.length ? num(med.reduce((a, b) => a + b, 0) / med.length) + " %" : "–"}</td><td class="n">${mn.length ? num(Math.min(...mn)) + " %" : "–"}</td><td class="n">${mx.length ? num(Math.max(...mx)) + " %" : "–"}</td>
+          <td>${["ideal", "atencao", "critico", "encharcado"].filter(f => c[f]).map(f => `<span class="${CLASSE[f]}">${NOME_FAIXA[f]} ${c[f]}</span>`).join(" · ") || "–"}</td>
+          <td class="n${vmin != null && vmin < 3500 ? " at" : ""}">${vmin != null ? num(vmin / 1000, 2) + " V" : "–"}</td></tr>`;
+      }).join("") + `</table>`;
+    }
+
+    // Irrigação
+    p2 += `<h2>Irrigação</h2>`;
+    const controladores = Object.keys(rg);
+    if (!controladores.length) p2 += semDado("Nenhuma rega registrada pelo Ninho no período.");
+    for (const host of controladores) {
+      const h = rg[host], cfg = setoresDoSabia[(todos().find(m => m.host === host) || {}).i] || [];
+      const nomeSetor = k => (cfg[k - 1] && cfg[k - 1].nome) || "Setor " + k;
+      const tipoSetor = k => ({aspersao: "Aspersão", gotejo: "Gotejo"})[cfg[k - 1] && cfg[k - 1].tipo] || "";
+      const setores = Object.keys(h.setores).map(Number).sort((a, b) => a - b);
+      const totR = setores.reduce((x, k) => x + h.setores[k].regas, 0), totM = setores.reduce((x, k) => x + h.setores[k].minutos, 0);
+      p2 += `<h3>Minutos de rega por dia: ${esc(nomeDoHost(host))}</h3>${grafico(dias, [{v: dias.map(d => h.porDia[d] || 0), cor: CORES.rega}], {h: 150, barras: true, min: 0})}
+        <table><tr><th>Setor</th><th>Tipo</th><th class="n">Regas</th><th class="n">Minutos</th><th class="n">Média por rega</th></tr>
+        ${setores.map(k => `<tr><td><b>${esc(nomeSetor(k))}</b></td><td>${tipoSetor(k)}</td><td class="n">${h.setores[k].regas}</td><td class="n">${h.setores[k].minutos}</td><td class="n">${Math.round(h.setores[k].minutos / h.setores[k].regas)} min</td></tr>`).join("")}
+        <tr><th>Total</th><th></th><th class="n">${totR}</th><th class="n">${totM}</th><th class="n">${num(totM / 60, 1)} h</th></tr></table>`;
+    }
+    const primeiroEvento = dados.eventos.length ? dados.eventos[0][0].slice(0, 10) : null;
+    if (primeiroEvento && primeiroEvento > desde) p2 += `<p class="nota">A linha do tempo do Ninho guarda as últimas semanas: as regas e ocorrências aparecem a partir de ${ddmm(primeiroEvento)}.</p>`;
+
+    // Ocorrências e módulos
+    const ocorrencias = dados.eventos.filter(e => !/começou a regar|setor \d+ parou/.test(e[2]));
+    let p3 = `<h2 style="margin-top:0">Ocorrências</h2>` + (ocorrencias.length ? `<table><tr><th>Quando</th><th>Módulo</th><th>O que aconteceu</th></tr>` +
+      ocorrencias.slice(-30).map(e => `<tr><td>${diaCurto(e[0].slice(0, 10))} ${ddmm(e[0].slice(0, 10))} ${e[0].slice(11, 16)}</td><td>${esc(nomeDoHost(e[1]))}</td><td class="${/fraca|parou|Crítico|faltou/.test(e[2]) ? "at" : ""}">${esc(e[2].replace(/^[^:]+: /, ""))}</td></tr>`).join("") +
+      `</table>${ocorrencias.length > 30 ? `<p class="nota">Mostrando as 30 mais recentes de ${ocorrencias.length}.</p>` : ""}` : semDado("Nenhuma ocorrência no período."));
+    const ms = todos();
+    p3 += `<h2>Módulos</h2>` + (ms.length ? `<table><tr><th>Módulo</th><th>Tipo</th><th class="n">Dias com registro</th><th>Última notícia</th><th>Firmware</th></tr>` + ms.map(m => {
+      const comDado = dados.dias.filter(d => d.modulos[m.host]).length;
+      return `<tr><td><b>${esc(m.nome)}</b></td><td>${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}</td><td class="n${comDado < dados.dias.length ? " at" : ""}">${comDado} de ${dados.dias.length}</td>
+        <td>${m.no_ar ? "no ar" : m.visto ? ha(Math.floor(Date.now() / 1000) - m.visto) : "–"}</td><td>${esc((m.e && m.e.versao) || "–")}</td></tr>`;
+    }).join("") + `</table>` : semDado("Nenhum módulo."));
+    p3 += `<h2>Anotações</h2>` + `<div class="anot"></div>`.repeat(6);
+
+    const paginas = [p1, p2, p3];
+    return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório ${ddmm(desde)} a ${ddmm(ate)} · Ninho</title><style>${CSS}</style></head><body>` +
+      paginas.map((p, i) => `<section class="folha">${p}<div class="rod"><span>Ninho · relatório de ${ddmmaaaa(desde)} a ${ddmmaaaa(ate)}</span><span>página ${i + 1} de ${paginas.length}</span></div></section>`).join("") + `</body></html>`;
+  }
+
+  const CSS = `@page{size:A4;margin:14mm 13mm}*{box-sizing:border-box}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1B2A22;margin:0;background:#E9E6DD;font-size:11.5px;line-height:1.4}
+.folha{background:#fff;width:210mm;min-height:297mm;margin:16px auto;padding:14mm 13mm;box-shadow:0 2px 12px rgba(0,0,0,.12);display:flex;flex-direction:column}
+@media print{body{background:#fff}.folha{margin:0;box-shadow:none;width:auto;min-height:0;padding:0;break-after:page}.folha:last-child{break-after:auto}}
+h1{font-size:22px;margin:0}h2{font-size:14px;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid #2F6B4F;color:#2F6B4F}h2 small{font-weight:400;color:#55635B;font-size:11px;margin-left:6px}
+h3{font-size:12px;margin:10px 0 4px}.topo{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid #DDD8C9;padding-bottom:10px}
+.topo p{margin:2px 0 0;color:#55635B}.marca{font-weight:800;letter-spacing:.04em;color:#2F6B4F;font-size:13px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.num{border:1px solid #E6E2D6;border-radius:8px;padding:8px 10px}
+.num p{margin:0;color:#55635B;font-size:10.5px}.num b{font-size:20px;display:block;margin-top:2px}.num small{font-size:11px;font-weight:400;color:#55635B}.num .s{font-size:10px;margin-top:2px}
+.destaques{margin:10px 0 0;padding-left:18px}.destaques li{margin:2px 0}.g{width:100%;height:auto;display:block}.g text{font-size:10px;fill:#55635B}
+.leg{display:flex;gap:12px;font-size:10px;color:#55635B;margin-top:2px}.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #EFECE3}
+th{color:#55635B;font-weight:600;font-size:10.5px}td.n,th.n{text-align:right}.ok{color:#2F6B4F;font-weight:600}.at{color:#B7791F;font-weight:600}.cr{color:#B42318;font-weight:600}.ag{color:#2B6CA3;font-weight:600}
+.vazio,.nota{color:#55635B;margin:4px 0}.anot{border-bottom:1px solid #C9C4B5;height:24px}.rod{margin-top:auto;padding-top:14px;color:#8A948E;font-size:9.5px;display:flex;justify-content:space-between}`;
+
+  /* ----------------------------- página ----------------------------- */
+  let html = "";
+  async function gerar() {
+    const [desde, ate] = intervalo();
+    if (desde > ate) return toast("A data de início vem depois da de fim.");
+    if ((new Date(ate) - new Date(desde)) / DIA_MS > 61) return toast("O período pode ter no máximo 62 dias.");
+    definir("relatorioPeriodo", "Montando o relatório de " + ddmmaaaa(desde) + " a " + ddmmaaaa(ate) + "…");
+    try {
+      // Nomes e tipos dos setores dos Sabiás (com a senha guardada), se ainda não foram lidos
+      await Promise.all(todos().filter(m => (m.tipo === "sabia" || m.tipo === "sabialite") && m.senha && !setoresDoSabia[m.i]).map(async m => {
+        try { const c = await pedirModulo(m.i, "GET", "/api/config"); if (c && c.setores) setoresDoSabia[m.i] = c.setores.map(s => ({nome: s.nome, ativo: s.ativo, duracaoMin: s.duracaoMin, tipo: s.tipo})); } catch (e) {}
+      }));
+      html = montar(desde, ate, await buscar(desde, ate));
+      const f = $("relatorioPrevia");
+      f.srcdoc = html;
+      f.onload = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + "px"; } catch (e) {} };
+      definir("relatorioPeriodo", ddmmaaaa(desde) + " a " + ddmmaaaa(ate));
+    } catch (e) { definir("relatorioPeriodo", "Não deu para montar o relatório: " + e.message); }
+  }
+
+  function escolher(tipo) {
+    periodo.tipo = tipo;
+    $$("#relatorioPeriodos button").forEach(b => b.classList.toggle("ativo", b.dataset.p === tipo));
+    $("relatorioDatas").classList.toggle("oculto", tipo !== "datas");
+    if (tipo !== "datas") gerar();
+  }
+  $("relatorioPeriodos").onclick = ev => { const b = ev.target.closest("button[data-p]"); if (b) escolher(b.dataset.p); };
+  $("btnRelatorioDatas").onclick = () => {
+    periodo.desde = $("relatorioDesde").value; periodo.ate = $("relatorioAte").value;
+    if (!periodo.desde || !periodo.ate) return toast("Escolha as duas datas.");
+    gerar();
+  };
+  $("btnImprimirRelatorio").onclick = () => { const f = $("relatorioPrevia"); if (html && f.contentWindow) f.contentWindow.print(); };
+  $("btnAbrirRelatorio").onclick = () => {
+    if (!html) return;
+    const url = URL.createObjectURL(new Blob([html], {type: "text/html"}));
+    window.open(url, "_blank");
+  };
+  {
+    const hoje = dataIso(new Date());
+    $("relatorioAte").value = hoje; $("relatorioAte").max = hoje; $("relatorioDesde").max = hoje;
+    $("relatorioDesde").value = dataIso(new Date(Date.now() - 13 * DIA_MS));
+  }
+
+  /* -------------------------- demonstração -------------------------- */
+  function demoRelatorio(desde, ate) {
+    const dias = [];
+    for (let t = new Date(desde + "T12:00"), k = 0; dataIso(t) <= ate; t = new Date(t.getTime() + DIA_MS), k++) {
+      const s = Math.sin(k * 1.7) * 0.5 + 0.5, chove = (k * 7 + 3) % 5 === 0;
+      dias.push({dia: dataIso(t), modulos: {
+        joaodebarro: {umidade: [50 + 10 * s, 75 + 8 * s, 62 + 9 * s + (chove ? 10 : 0), 144], bateria_mv: [3880, 4010, 3950, 144]},
+        "joaodebarro-2": {umidade: [26 + 10 * s, 52 + 14 * s, 38 + 12 * s + (chove ? 18 : 0), 144], bateria_mv: [3420 - k * 3, 3500, 3460, 144]},
+        bemtevi: {temperatura: [18 + 3 * s, 27 + 5 * s, 23 + 3 * s, 144], umidade: [41, 92, 60 + 25 * (chove ? 1 : s * 0.5), 144], chuva: [0, chove ? 4 + 15 * s : 0, 0, 144],
+          vento: [0, 4, 2 + 3 * s, 144], rajada: [0, 6 + 8 * s, 3, 144], pressao: [1008, 1016, 1012, 144]},
+        sabia: {setor: [0, 8, 1, 144]}}});
+    }
+    return {dias};
+  }
+  function demoEventos(desde, ate) {
+    const ev = [];
+    for (let t = new Date(desde + "T12:00"), k = 0; dataIso(t) <= ate; t = new Date(t.getTime() + DIA_MS), k++) {
+      const d = dataIso(t);
+      if ((k * 7 + 3) % 5 === 0) { ev.push([d + " 06:00", "sabia", "Sabiá do café: rega automática adiada pela chuva"]); continue; }
+      let min = 5 * 60;
+      for (let s = 1; s <= 8; s++) {
+        const dur = s % 2 ? 35 : 40, hh = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+        if (d === dataIso(new Date()) && min > new Date().getHours() * 60) break;
+        ev.push([d + " " + hh(min), "sabia", `Sabiá do café: setor ${s} começou a regar (${dur} min)`]);
+        min += dur; ev.push([d + " " + hh(min), "sabia", `Sabiá do café: setor ${s} parou`]); min += 1;
+      }
+      if (k % 6 === 4) ev.push([d + " 15:42", "sabia", "Sabiá do café: faltou energia, esperando para retomar a rega"]);
+      if (k % 9 === 2) ev.push([d + " 22:10", "joaodebarro-2", "Café alto: bateria fraca"]);
+      if (k % 4 === 1) ev.push([d + " 13:05", "joaodebarro-2", "Café alto: solo ficou Atenção (41%)"]);
+    }
+    return {eventos: ev.reverse()};
+  }
+
+  return {gerar, escolher};
+})();
 
 
 /* =====================================================================
@@ -2235,7 +2905,8 @@ registrarGuia("ninho", {
     {i: 1, tipo: "joaodebarro", host: "joaodebarro-2", nome: "Café alto", ip: "192.168.0.42", no_ar: true, visto_ha: 70, visto: agora - 70,
       estado: {nome: "Café alto", leitura: {umidade: 28.2, estado: "critico", bateria: "fraca", tempo: agora - 1500}}},
     {i: 2, tipo: "bemtevi", host: "bemtevi", nome: "", ip: "192.168.0.43", no_ar: true, visto_ha: 20, visto: agora - 20,
-      estado: {nome: "Estação", clima: {temperatura: 27.4, umidade: 64, pressao: 1012, chuva_hoje_mm: 3.2, vento_ms: 2.5, rajada_ms: 6.1, luz: 42000, tempo: agora - 60},
+      estado: {nome: "Estação", clima: {temperatura: 27.4, umidade: 64, pressao: 1012, chuva_hoje_mm: 3.2, vento_ms: 2.5, rajada_ms: 6.1, luz: 42000,
+        raio_km: 8, raios_hora: 14, raio_tendencia: "aproximando", raios_hoje: 37, tempo: agora - 60},
         registro: {ok: true, cartao: true, dias: 12}}},
     {i: 3, tipo: "sabia", host: "sabia", nome: "Sabiá do café", senha: true, ip: "192.168.0.50", no_ar: true, visto_ha: 10, visto: agora - 10,
       estado: {versao: "0.4.0", sistema: {drive: {ativo: true, erro: null}, cartaoSd: {ok: true}}, sessao: {senhaPadrao: false},

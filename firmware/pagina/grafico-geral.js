@@ -17,7 +17,8 @@ const NOMES_UNIDADE = {"%": "Umidade (%)", "°C": "Temperatura (°C)", mm: "Chuv
 const SERIES_POR_TIPO = {
   joaodebarro: [["umidade", "Umidade do solo", "%"], ["bateria_mv", "Bateria", "mV"]],
   bemtevi: [["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"],
-    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"]],
+    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"],
+    ["raio", "Raios (distância)", "km"], ["raios", "Raios no dia", "raios"]],
   sabia: [["setor", "Setor regando", "setor"], ["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"], ["vento", "Vento", "m/s"]],
   sabialite: [["setor", "Setor regando", "setor"]]
 };

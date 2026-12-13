@@ -188,7 +188,131 @@ void acessoIniciar() {
   p.end();
 }
 
+// ------------------------------------------------- tela de cada módulo dentro do Ninho
+//
+// GET/POST/PUT/DELETE /m/<n>/<caminho> vai para http://<módulo n>/<caminho>, com a senha
+// dele (cookie do Sabiá ou X-Token dos outros) e a resposta volta inteira, inclusive a
+// página compactada (gzip). É assim que Ajustes mostra a tela de Ajustes do próprio
+// módulo (/m/<n>/?embutido), igual à da página dele, sem copiar formulário nenhum.
+// Precisa da senha do Ninho (cabeçalho ou cookie ninho_token) e da senha do módulo guardada.
+
+// Escreve no navegador o que vem do módulo (HTTPClient::writeToStream desfaz o "chunked").
+class ParaONavegador : public Stream {
+ public:
+  explicit ParaONavegador(WebServer& s) : s_(s) {}
+  size_t write(const uint8_t* b, size_t n) override {
+    s_.sendContent(reinterpret_cast<const char*>(b), n);
+    return n;
+  }
+  size_t write(uint8_t c) override { return write(&c, 1); }
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+  void flush() override {}
+
+ private:
+  WebServer& s_;
+};
+
+static String codificar(const String& v) {
+  String r;
+  for (size_t k = 0; k < v.length(); k++) {
+    const char c = v[k];
+    if (isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == '.' || c == '~') r += c;
+    else {
+      char h[4];
+      snprintf(h, sizeof(h), "%%%02X", static_cast<unsigned char>(c));
+      r += h;
+    }
+  }
+  return r;
+}
+
+static void repassar(WebServer& s, size_t i, const char* metodo, const String& caminho, const String& corpo) {
+  IPAddress ip;
+  TipoModulo tipo;
+  if (!moduloAlvo(i, ip, tipo)) return s.send(404, "application/json", "{\"erro\":\"modulo nao encontrado\"}");
+  bool guardada;
+  String cred;
+  {
+    Travado t;
+    guardada = temSenha[i];
+    cred = credencial[i];
+  }
+  if (!guardada) return s.send(403, "application/json", "{\"erro\":\"guarde a senha deste modulo no Ninho\"}");
+  if (!cred.length() && entrar(i, ip, tipo, senhaGuardada(i)) == 1) {
+    Travado t;
+    cred = credencial[i];
+  }
+  const char* cab = ehSabia(tipo) ? "Cookie" : "X-Token";
+  for (int tentativa = 0; tentativa < 2; tentativa++) {
+    HTTPClient http;
+    http.setConnectTimeout(2000);
+    http.setTimeout(8000);
+    if (!http.begin("http://" + ip.toString() + caminho)) return s.send(502, "application/json", "{\"erro\":\"modulo fora do ar\"}");
+    static const char* coletar[] = {"Content-Type", "Content-Encoding"};
+    http.collectHeaders(coletar, 2);
+    if (cred.length()) http.addHeader(cab, cred);
+    if (corpo.length()) http.addHeader("Content-Type", "application/json");
+    const int codigo = corpo.length() ? http.sendRequest(metodo, corpo) : http.sendRequest(metodo);
+    if (codigo <= 0) {
+      http.end();
+      return s.send(502, "application/json", "{\"erro\":\"modulo fora do ar\"}");
+    }
+    if (codigo == 401 && tentativa == 0 && entrar(i, ip, tipo, senhaGuardada(i)) == 1) {  // a sessão caiu: entra de novo
+      http.end();
+      Travado t;
+      cred = credencial[i];
+      continue;
+    }
+    const String enc = http.header("Content-Encoding");
+    if (enc.length()) s.sendHeader("Content-Encoding", enc);
+    s.sendHeader("Cache-Control", "no-store");
+    const int tamanho = http.getSize();
+    s.setContentLength(tamanho >= 0 ? static_cast<size_t>(tamanho) : CONTENT_LENGTH_UNKNOWN);
+    const String tipoResp = http.header("Content-Type");
+    s.send(codigo, tipoResp.length() ? tipoResp.c_str() : "application/octet-stream", "");
+    ParaONavegador saida(s);
+    if (tamanho != 0) http.writeToStream(&saida);
+    if (tamanho < 0) s.sendContent("");  // fim do "chunked"
+    http.end();
+    return;
+  }
+}
+
+class RotaDosModulos : public RequestHandler {
+ public:
+  bool canHandle(HTTPMethod, const String& uri) override { return uri.startsWith("/m/"); }
+  bool handle(WebServer& s, HTTPMethod metodo, const String& uri) override {
+    if (!comum::autorizadoSemResponder()) {
+      s.send(401, "application/json", "{\"erro\":\"entre com a senha do Ninho\"}");
+      return true;
+    }
+    const int barra = uri.indexOf('/', 3);
+    const size_t i = static_cast<size_t>(uri.substring(3, barra < 0 ? uri.length() : barra).toInt());
+    if (barra < 0) {  // "/m/3" -> "/m/3/" (os endereços relativos da página precisam da barra)
+      s.sendHeader("Location", uri + "/");
+      s.send(302, "text/plain", "");
+      return true;
+    }
+    String caminho = uri.substring(barra);
+    if (caminho.endsWith("/api/firmware") || caminho.endsWith("/api/atualizar")) {
+      s.send(400, "application/json", "{\"erro\":\"atualize o firmware em Ajustes > Atualizar do Ninho ou na pagina do modulo\"}");
+      return true;
+    }
+    String consulta;
+    for (int k = 0; k < s.args(); k++) {
+      if (s.argName(k) == "plain") continue;
+      consulta += (consulta.length() ? "&" : "?") + codificar(s.argName(k)) + "=" + codificar(s.arg(k));
+    }
+    const char* nome = metodo == HTTP_POST ? "POST" : metodo == HTTP_PUT ? "PUT" : metodo == HTTP_DELETE ? "DELETE" : "GET";
+    repassar(s, i, nome, caminho + consulta, s.hasArg("plain") ? s.arg("plain") : String());
+    return true;
+  }
+};
+
 void acessoRotas(WebServer& s) {
+  s.addHandler(new RotaDosModulos());
   s.on("/api/modulo", HTTP_POST, rotaPedir);
   s.on("/api/modulo/senha", HTTP_POST, rotaSenha);
   s.on("/api/modulo/sair", HTTP_POST, rotaSair);
@@ -248,6 +372,82 @@ bool acessoCabecalho(size_t i, String& nome, String& valor) {
   Travado t;
   valor = credencial[i];
   return valor.length() > 0;
+}
+
+// ------------------------------------------------------------ clima para o Sabiá Lite
+
+namespace {
+constexpr uint32_t CLIMA_VALIDO_MS = 15UL * 60 * 1000;
+ClimaRepasse climaRadio;
+uint32_t climaRadioMs = 0;
+
+bool temAlgum(const ClimaRepasse& c) {
+  return !isnan(c.temperatura) || !isnan(c.umidade) || !isnan(c.pressao) || !isnan(c.chuvaHojeMm) || !isnan(c.ventoMs);
+}
+
+// O primeiro Bem-te-vi do Wi-Fi que respondeu nos últimos 15 min.
+bool climaDoWifi(ClimaRepasse& c) {
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::BemTeVi || vistoHa > CLIMA_VALIDO_MS / 1000) continue;
+    const String bruto = moduloEstadoBruto(i);
+    JsonDocument filtro, e;
+    filtro["clima"] = true;
+    if (!bruto.length() || deserializeJson(e, bruto, DeserializationOption::Filter(filtro))) continue;
+    JsonVariantConst k = e["clima"];
+    auto valor = [&k](const char* campo) { return k[campo].is<float>() || k[campo].is<int>() ? k[campo].as<float>() : NAN; };
+    ClimaRepasse x;
+    x.temperatura = valor("temperatura");
+    x.umidade = valor("umidade");
+    x.pressao = valor("pressao");
+    x.chuvaHojeMm = valor("chuva_hoje_mm");
+    x.ventoMs = valor("vento_ms");
+    x.rajadaMs = valor("rajada_ms");
+    if (temAlgum(x)) {
+      c = x;
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
+
+void acessoClimaDoRadio(const ClimaRepasse& c) {
+  Travado t;
+  climaRadio = c;
+  climaRadioMs = millis() == 0 ? 1 : millis();
+}
+
+void acessoRepassarClima() {
+  ClimaRepasse c;
+  bool tem = climaDoWifi(c);  // o do Wi-Fi tem mais medidas
+  if (!tem) {
+    Travado t;
+    if (climaRadioMs && millis() - climaRadioMs < CLIMA_VALIDO_MS && temAlgum(climaRadio)) {
+      c = climaRadio;
+      tem = true;
+    }
+  }
+  if (!tem) return;  // sem estação: o Sabiá Lite não recebe nada e esconde o clima
+  JsonDocument d;
+  d["acao"] = "climaNinho";
+  auto por = [&d](const char* k, float v) { if (!isnan(v)) d[k] = v; };
+  por("temperatura", c.temperatura);
+  por("umidade", c.umidade);
+  por("pressao", c.pressao);
+  por("chuva_hoje_mm", c.chuvaHojeMm);
+  por("vento_ms", c.ventoMs);
+  por("rajada_ms", c.rajadaMs);
+  String corpo;
+  serializeJson(d, corpo);
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::SabiaLite || !acessoTemSenha(i)) continue;
+    const Resposta r = acessoPedir(i, "POST", "/api/comando", corpo);
+    Serial.printf("[ninho] clima -> Sabia Lite %u: %d\n", static_cast<unsigned>(i), r.codigo);
+  }
 }
 
 void acessoAcertarHora(size_t i) {
