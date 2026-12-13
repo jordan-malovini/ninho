@@ -70,4 +70,3 @@ O cartão SD liga como no Sabiá (`sabia/docs/hardware.md`).
 ## O que o firmware ainda precisa ganhar
 
 - Ler o RTC: acertar a hora por ele ao ligar e gravar nele quando acertar pelo NTP.
-EOF
