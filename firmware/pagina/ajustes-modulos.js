@@ -121,6 +121,7 @@ function fecharTelaModulo() {
   moduloAberto = null;
   const t = $("telaModulo");
   if (t) { t.classList.add("oculto"); t.querySelector(".corpo-modulo").innerHTML = ""; }
+  telaAtual = null;
   $("formAjustes").classList.remove("vendo-modulo");
   if (app.pagina === "ajustes") $("tituloPagina").textContent = "Ajustes";
 }
@@ -138,41 +139,120 @@ function formSenha(m, erro) {
     <button type="button" class="btn" data-acao="senha">Guardar a senha</button>`;
 }
 
-// Na demonstração (arquivo aberto no computador) a tela vem do arquivo de demonstração do
-// módulo, se estiver na mesma pasta: sabia.html, sabia-lite.html, bem-te-vi.html, joao-de-barro.html.
-const ARQUIVO_DEMO = {sabia: "sabia.html", sabialite: "sabia-lite.html", bemtevi: "bem-te-vi.html", joaodebarro: "joao-de-barro.html"};
-const enderecoTela = m => DEMO ? ARQUIVO_DEMO[m.tipo] + "?embutido" : "m/" + m.i + "/?embutido";
+// ---------------------------------------------------------------------
+// A tela de Ajustes do módulo, COMO PARTE DA PÁGINA DO NINHO: o HTML e as funções vêm da
+// página do próprio módulo (ajustes-modulos-gerado.js, tools/extrair_ajustes.py) e rodam
+// sobre a cópia dos ajustes guardada no Ninho. Salvar manda ao Ninho (/m/<n>/api/config),
+// que entrega pelo Wi-Fi na hora ou pelo rádio quando o módulo der notícia (configs.cpp).
+// ---------------------------------------------------------------------
+let telaAtual = null;  // {i, tipo, obj, ctx, raiz}
+const estiloPronto = {};
 
-// A tela embutida cresce com o conteúdo (é do mesmo endereço do Ninho, então dá para medir).
-function ajustarAltura(f) {
-  try {
-    const doc = f.contentDocument;
-    if (!doc || !doc.body) return;
-    // Mede o conteúdo (a página tem altura mínima de "tela cheia", que não serve aqui)
-    const conteudo = doc.querySelector(".conteudo") || doc.body;
-    const medir = () => { f.style.height = Math.max(200, Math.ceil(conteudo.getBoundingClientRect().height) + 8) + "px"; };
-    medir();
-    if (!f.observador) { f.observador = new ResizeObserver(medir); f.observador.observe(conteudo); }
-  } catch (e) {}  // arquivo de outra pasta na demonstração: fica a altura fixa
+async function lerAjustesDoNinho(m) {
+  if (DEMO) return demoModulo(m.i, "GET", "/api/config");
+  return api("/m/" + m.i + "/api/config");
+}
+async function salvarAjustesNoNinho(m, doc) {
+  if (DEMO) { await demoModulo(m.i, "PUT", "/api/config", doc); return {ok: true, entregue: m.via === "wifi" && m.no_ar}; }
+  const r = await fetch(endereco("/m/" + m.i + "/api/config"), {method: ehSabia(m.tipo) ? "PUT" : "POST",
+    headers: {"Content-Type": "application/json", "X-Token": token}, body: JSON.stringify(doc)});
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(dados.erro || "erro " + r.status);
+  return dados;
+}
+
+function barraModulo(sujo) {
+  const b = $("telaModuloBarra");
+  if (b) b.classList.toggle("oculto", !sujo);
 }
 
 async function abrirGrupoModulo(i, forcar) {
   const m = moduloPorI(i);
   if (!m || moduloAberto !== i) return;
   const corpo = telaModulo().querySelector(".corpo-modulo");
+  const def = AJUSTES_DOS_MODULOS[m.tipo];
+  if (!def) { corpo.innerHTML = `<p class="suave">O Ninho não tem a tela de ajustes deste tipo de módulo.</p>`; return; }
   if (m.via === "wifi" && !m.senha && !situacaoConfig(i).conhecida && !DEMO) { corpo.innerHTML = formSenha(m); return; }
-  if (corpo.querySelector("iframe") && !forcar) return;
+  if (telaAtual && telaAtual.i === i && !forcar) return;
+  let config;
+  try { config = await lerAjustesDoNinho(m); }
+  catch (e) { corpo.innerHTML = `<div class="aviso">${texto(e.message)}</div>`; return; }
+  if (moduloAberto !== i) return;
+  if (!estiloPronto[m.tipo]) {
+    const st = document.createElement("style");
+    st.textContent = def.css;
+    document.head.appendChild(st);
+    estiloPronto[m.tipo] = true;
+  }
   const outros = modulosDoWifi().filter(o => o.tipo === m.tipo && o.i !== m.i);
-  corpo.innerHTML = `<iframe class="tela-modulo" title="Ajustes do ${texto(m.nome)}" src="${enderecoTela(m)}"></iframe>
-    ${DEMO ? `<p class="ajuda">Demonstração: a tela vem de ${ARQUIVO_DEMO[m.tipo]} (ponha o arquivo na mesma pasta). Na placa, vem da memória do Ninho.</p>` : ""}
+  corpo.innerHTML = `<div class="ajustes-modulo" data-tipo="${m.tipo}"><p id="avisoLeitura" class="oculto"></p>
+      <div id="formAjustes" style="display:flex;flex-direction:column;gap:10px">${def.html}</div></div>
+    <div class="barra-modulo oculto" id="telaModuloBarra"><p>Ajustes do ${texto(m.nome)} não salvos.</p>
+      <button type="button" class="btn contorno" data-acao="descartar">Descartar</button>
+      <button type="button" class="btn" data-acao="salvar">Salvar e enviar</button></div>
     ${outros.length ? `<div class="duas"><div class="campo"><label for="amCopiar${i}">Copiar os ajustes deste para</label><select id="amCopiar${i}">${outros.map(o => `<option value="${o.i}">${texto(o.nome)}</option>`).join("")}</select></div>
       <div class="campo"><span class="rotulo">&nbsp;</span><button type="button" class="btn contorno" data-acao="copiar">Copiar</button></div></div>
       <p class="ajuda">Nome, Wi-Fi, senhas, endereço do Drive e calibração do sensor não são copiados: cada módulo fica com os seus.</p>` : ""}
-    <div class="downloads">${m.ip ? `<a class="btn contorno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele</a>` : ""}
-      ${m.via === "wifi" ? `<button type="button" class="btn contorno" data-acao="recarregar">Ler de novo do módulo</button>
+    <div class="downloads">${m.via === "wifi" && m.ip ? `<a class="btn contorno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele</a>
+      <button type="button" class="btn contorno" data-acao="recarregar">Ler de novo do módulo</button>
       <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button>` : ""}</div>`;
-  const f = corpo.querySelector("iframe");
-  f.addEventListener("load", () => ajustarAltura(f));
+  const raiz = corpo.querySelector(".ajustes-modulo");
+  // O que a tela do módulo espera da página dele, feito pelo Ninho
+  const estado = Object.assign({versao: m.versao || "–", setores: [], fila: [], pausaChuvaDias: 0}, m.e || {}, {sessao: {logado: true}});
+  estado.sistema = Object.assign({ip: m.via === "radio" ? "pelo rádio" : (m.ip || "–")}, estado.sistema || {});
+  const ctx = {
+    estadoApp: {config, rascunho: JSON.parse(JSON.stringify(config)), sujo: false, estado, logado: true, pagina: "ajustes"},
+    app: {config, estado, sujo: false, pagina: "ajustes"},
+    toast, confirmar, endereco: c => c, exigirLogin: () => true, GUIAS: {}, desenharPainel() {}, entrar() {},
+    marcarSujo: v => { ctx.estadoApp.sujo = ctx.app.sujo = v !== false; barraModulo(v !== false); },
+    preencherSeAjustes: () => obj.desenhar && obj.desenhar(),
+    // Botões que agem no módulo na hora (pausa por chuva, acertar hora...): pelo Ninho, se ele estiver no Wi-Fi
+    enviar: async (c, ok) => {
+      try { await pedirModulo(m.i, "POST", "/api/comando", c); toast(ok || "Pedido enviado."); }
+      catch (e) { toast(m.via === "radio" ? "Isso precisa do módulo no Wi-Fi; os ajustes vão pelo rádio ao salvar." : e.message); }
+    },
+    api: {salvarConfig: doc => salvarAjustesNoNinho(m, doc), config: () => lerAjustesDoNinho(m)}
+  };
+  const obj = def.criar(raiz, ctx);
+  telaAtual = {i, tipo: m.tipo, obj, ctx, raiz, config};
+  try {
+    if (obj.desenhar) obj.desenhar();
+    else obj.preencher(config);
+  } catch (e) { console.error(e); }
+  raiz.addEventListener("input", () => { ctx.estadoApp.sujo = ctx.app.sujo = true; barraModulo(true); });
+  raiz.addEventListener("change", () => { ctx.estadoApp.sujo = ctx.app.sujo = true; barraModulo(true); });
+}
+
+async function salvarTelaModulo() {
+  const t = telaAtual, m = t && moduloPorI(t.i);
+  if (!m) return;
+  let doc;
+  if (t.obj.validar) {
+    const erro = t.obj.validar();
+    if (erro) return toast(erro);
+    doc = t.ctx.estadoApp.rascunho;
+  } else {
+    const invalido = t.raiz.querySelector("input:invalid");
+    if (invalido) { const g = invalido.closest("details.grupo"); if (g) g.open = true; invalido.focus(); return toast("Há um valor fora da faixa."); }
+    doc = t.obj.ler();
+    // Senhas (o João-de-Barro lê as dele fora do formulário): só vão se preenchidas
+    for (const [id, k] of [["cCasaSenha", "casa_senha"], ["cSenhaAjustes", "senha_ajustes"], ["cSenhaWifi", "senha_wifi"]]) {
+      const el = t.raiz.querySelector("#" + id);
+      if (el && el.value) doc[k] = el.value;
+    }
+    if (doc.nuvem && !/^https:\/\//.test(doc.nuvem_url || "")) return toast("Informe o endereço do Apps Script para usar o Drive.");
+  }
+  try {
+    const r = await salvarAjustesNoNinho(m, doc);
+    toast(r.entregue ? "Ajustes salvos e enviados ao " + m.nome + "." : "Ajustes salvos no Ninho: vão ao " + m.nome + (m.via === "radio" ? " pelo rádio quando ele der notícia." : " assim que ele responder."));
+    barraModulo(false);
+    if (DEMO) {  // a faixa de situação na demonstração
+      const c = (app.estado.configs = app.estado.configs || []).find(x => x.i === m.i) || (app.estado.configs.push({i: m.i}), app.estado.configs[app.estado.configs.length - 1]);
+      Object.assign(c, {conhecida: true, pendente: !r.entregue, salvo: Math.floor(Date.now() / 1000), entregue: r.entregue ? Math.floor(Date.now() / 1000) : c.entregue, via: r.entregue ? "wifi" : c.via, erro: ""});
+      mostrarSituacao(m); desenharGruposModulos();
+    } else atualizar();
+    abrirGrupoModulo(m.i, true);
+  } catch (e) { toast(e.message); }
 }
 
 async function copiarAjustes(origem, destinoI) {
@@ -190,7 +270,13 @@ async function copiarAjustes(origem, destinoI) {
 async function cliqueTelaModulo(ev) {
   const b = ev.target.closest("button[data-acao]");
   if (!b) return;
-  if (b.dataset.acao === "voltar") return fecharTelaModulo();
+  if (b.dataset.acao === "voltar") {
+    if (telaAtual && (telaAtual.ctx.estadoApp.sujo || telaAtual.ctx.app.sujo))
+      return confirmar("Sair sem salvar?", "As mudanças nos ajustes deste módulo se perdem.", "Sair", fecharTelaModulo);
+    return fecharTelaModulo();
+  }
+  if (b.dataset.acao === "salvar") return salvarTelaModulo();
+  if (b.dataset.acao === "descartar") return abrirGrupoModulo(moduloAberto, true);
   const i = moduloAberto, m = moduloPorI(i);
   if (!m) return;
   const acao = b.dataset.acao;

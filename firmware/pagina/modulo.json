@@ -47,6 +47,7 @@
   "padrao": {},
   "scripts": [
     "grafico-geral.js",
+    "ajustes-modulos-gerado.js",
     "ajustes-modulos.js",
     "atualizar.js",
     "relatorio.js"

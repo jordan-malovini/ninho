@@ -93,7 +93,6 @@ details.item-ajuste>summary{cursor:pointer;font-weight:600;font-size:14px;paddin
 .pausa-chuva .campo{width:140px}
 .pausa-chuva .btn{width:auto;padding:0 18px}
 /* Ajustes de cada módulo: a tela de Ajustes do próprio módulo, embutida */
-iframe.tela-modulo{width:100%;height:640px;border:0;display:block;background:transparent}
 /* Ajustes › Configurar módulos: um cartão por módulo; tocar abre a tela só dele */
 .cartoes-config{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 @media (min-width:700px){.cartoes-config{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -115,3 +114,7 @@ iframe.tela-modulo{width:100%;height:640px;border:0;display:block;background:tra
 .situacao-config.pendente{background:var(--alerta-fundo);color:var(--alerta)}
 .situacao-config.erro{background:#FDECEA;color:var(--erro)}
 .alerta-texto{color:var(--alerta);font-weight:600}
+.barra-modulo{position:sticky;bottom:12px;z-index:5;display:flex;gap:8px;align-items:center;background:var(--cartao);border:1px solid var(--trilho);border-radius:12px;padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.barra-modulo p{flex:1;margin:0;font-size:13px}
+.barra-modulo .btn{width:auto;padding:0 16px}
+@media (max-width:899px){.barra-modulo{bottom:76px}}
