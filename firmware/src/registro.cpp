@@ -608,6 +608,13 @@ void registroEstado(JsonObject e) {
   if (erroDrive[0]) r["erro_drive"] = erroDrive;
 }
 
+static bool ehSerieDeClima(const char* serie) {
+  static const char* const SERIES[] = {"temperatura", "temperatura_min", "umidade", "pressao", "luz", "chuva", "vento", "rajada"};
+  for (const char* s : SERIES)
+    if (!strcmp(serie, s)) return true;
+  return false;
+}
+
 void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArray pontos) {
   if (!temArquivos || ate <= desde) return;
   // Qual módulo e qual série
@@ -625,8 +632,9 @@ void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArra
   } else if (!strncmp(serie, "solo-", 5)) {
     modulo = String("radio-solo-") + (serie + 5);
     campo = "umidade";
-  } else if (!strcmp(serie, "temperatura")) {  // a primeira estação (Bem-te-vi, senão Sabiá)
-    campo = "temperatura";
+  } else if (ehSerieDeClima(serie)) {  // a primeira estação (Bem-te-vi, senão Sabiá)
+    // temperatura_min: o Ninho grava a temperatura de tempos em tempos; a página tira a mínima dela.
+    campo = strcmp(serie, "temperatura_min") ? serie : "temperatura";
     for (int volta = 0; volta < 2 && !modulo.length(); volta++)
       for (size_t i = 0; i < MAX_REDE && !modulo.length(); i++) {
         ModuloRede m;
@@ -640,21 +648,36 @@ void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArra
   const uint32_t d0 = diaDe(desde), d1 = diaDe(ate);
   const uint32_t porDia = 1440 / intervaloMin();
   const uint32_t pulo = std::max<uint32_t>(1, ((d1 - d0 + 1) * porDia + 799) / 800);  // até ~800 pontos
+  // A chuva é gravada como o total do dia até aquela hora; o gráfico quer quanto choveu
+  // em cada ponto. Os pontos pulados somam no seguinte, para o total não mudar.
+  const bool chuva = campo == "chuva";
   char caminho[20], linha[256];
   uint32_t contador = 0;
   for (uint32_t dia = d0; dia <= d1; dia++) {
     caminhoDoDia(dia, caminho);
     File f = arquivos->open(caminho, FILE_READ);
     if (!f) continue;
+    float anterior = 0, somado = 0;
     while (lerLinha(f, linha, sizeof(linha))) {
       uint16_t minuto;
       float v;
       if (!lerValor(linha, modulo.c_str(), campo.c_str(), minuto, v)) continue;
+      if (chuva) {
+        const float caiu = v >= anterior ? v - anterior : v;  // v menor: o total do dia zerou
+        anterior = v;
+        somado += caiu;
+        v = somado;
+      }
       const uint32_t t = inicioDoDia(dia) + minuto * 60u;
-      if (t < desde || t > ate || contador++ % pulo) continue;
+      if (t < desde) {
+        somado = 0;  // chuva de antes do período não entra
+        continue;
+      }
+      if (t > ate || contador++ % pulo) continue;
       JsonArray p = pontos.add<JsonArray>();
       p.add(t);
       p.add(static_cast<int32_t>(lroundf(v * 10)));
+      somado = 0;
     }
     f.close();
   }

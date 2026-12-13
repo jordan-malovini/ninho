@@ -2,6 +2,15 @@
 
 ## [0.2] - em desenvolvimento
 
+### Corrigido (13/12/2026)
+- Guia Clima: tinha só o gráfico de temperatura. Agora tem os mesmos do Sabiá, com um seletor de período só
+  (Dia, Semana, Mês): chuva em barras, temperatura máxima e mínima, umidade do ar, pressão, vento e rajada,
+  e luz. No computador ficam dois por linha.
+- Gráfico comum (`comum/pagina/grafico.js`, base 0.2.0): `criarGraficos` para vários gráficos com o mesmo
+  período, várias séries por gráfico, barras e escala automática. `criarGrafico` continua igual para o Solo.
+- `/api/historico` aceita todas as séries da estação (temperatura, temperatura_min, umidade, pressao, luz,
+  chuva, vento, rajada). A chuva, gravada como total do dia, sai como quanto choveu em cada ponto.
+
 ### Fase 1: achar e mostrar os módulos
 - O Ninho procura os módulos no Wi-Fi da casa (mDNS: sabia, sabialite, bemtevi, joaodebarro) a cada 5 min,
   guarda a lista na placa e lê o `/api/estado` de cada um, um por vez, numa tarefa separada.
