@@ -298,6 +298,10 @@ iframe.tela-modulo{width:100%;height:640px;border:0;display:block;background:tra
 .cabeca-modulo p{margin:2px 0 0}
 .cabeca-modulo .voltar{width:auto;padding:0 14px;flex:none}
 .tela-modulo-caixa .corpo-modulo{display:flex;flex-direction:column;gap:12px}
+.situacao-config{border-radius:10px;padding:10px 14px;font-size:13px;background:var(--chip);color:var(--destaque-escuro)}
+.situacao-config.pendente{background:var(--alerta-fundo);color:var(--alerta)}
+.situacao-config.erro{background:#FDECEA;color:var(--erro)}
+.alerta-texto{color:var(--alerta);font-weight:600}
 
 </style>
 </head>
@@ -2091,11 +2095,12 @@ function criarGraficoGeral(raiz, op) {
 
 /* =====================================================================
    NINHO: Ajustes de cada módulo, pela página do Ninho.
-   Cada módulo do Wi-Fi ganha um grupo em Ajustes ("Ajustes do Sabiá do café"). A senha do
-   módulo é pedida uma vez e fica guardada no Ninho (POST /api/modulo/senha). Com ela, o grupo
-   mostra a TELA DE AJUSTES DO PRÓPRIO MÓDULO, a mesma da página dele, embutida: o Ninho busca
-   a página em /m/<n>/?embutido e repassa cada pedido ao módulo com a senha dele (acesso.cpp).
-   Assim não existe uma segunda cópia dos formulários para ficar diferente.
+   Ajustes › Configurar módulos: tocar num módulo abre a TELA DE AJUSTES DELE (a mesma da página
+   do módulo), servida pelo Ninho DA MEMÓRIA: a página vem embutida no firmware do Ninho e os
+   ajustes são a cópia guardada no Ninho (configs.cpp). Abre na hora, mesmo com o módulo longe,
+   dormindo ou só no rádio. Salvar guarda no Ninho e entrega ao módulo: pelo Wi-Fi na hora; pelo
+   rádio quando ele der notícia. A faixa acima da tela mostra se já chegou (e.configs).
+   A senha do módulo (pedida uma vez) é para o Ninho ler os ajustes e entregar pelo Wi-Fi.
    Também dá para copiar os ajustes de um módulo para outro do mesmo tipo.
    ===================================================================== */
 
@@ -2139,13 +2144,14 @@ function desenharGruposModulos() {
   const ms = modulosDoWifi();
   caixa.innerHTML = `<p class="titulo-secao" style="margin:6px 2px 0">Configurar módulos</p>` + (ms.length ? `<div class="cartoes-config">${ms.map(m => `
     <button type="button" class="cartao config-modulo${m.no_ar ? "" : " fora"}" data-abrir="${m.i}">
-      <span><b>${texto(m.nome)}</b><span class="suave pequeno">${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}${m.no_ar ? "" : " · fora do ar"}${m.senha ? "" : " · falta a senha"}</span></span>
+      <span><b>${texto(m.nome)}</b><span class="suave pequeno">${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}${m.no_ar ? "" : " · fora do ar"}${situacaoConfig(m.i).pendente ? ` · <span class="alerta-texto">ajustes esperando para ir</span>` : m.senha || situacaoConfig(m.i).conhecida ? "" : " · falta a senha"}</span></span>
       <span class="seta" aria-hidden="true">›</span></button>`).join("")}</div>`
     : `<p class="suave pequeno">Nenhum módulo no Wi-Fi ainda.</p>`);
   if (moduloAberto != null) {
     const m = moduloPorI(moduloAberto);
-    if (!m) fecharTelaModulo();
-    else definir("telaModuloInfo", (TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome + (m.no_ar ? " · no ar" : " · fora do ar") + (m.ip ? " · " + m.ip : ""));
+    if (!m) return fecharTelaModulo();
+    mostrarSituacao(m);
+    definir("telaModuloInfo", (TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome + (m.no_ar ? " · no ar" : " · fora do ar") + (m.ip ? " · " + m.ip : ""));
   }
 }
 
@@ -2158,11 +2164,33 @@ function telaModulo() {
     t.dataset.solto = "";
     t.innerHTML = `<div class="cabeca-modulo"><button type="button" class="btn contorno voltar" data-acao="voltar">‹ Ajustes</button>
       <div><h3 id="telaModuloNome"></h3><p class="suave pequeno" id="telaModuloInfo"></p></div></div>
+      <div class="situacao-config" id="telaModuloSituacao"></div>
       <div class="corpo-modulo"></div>`;
     $("formAjustes").appendChild(t);
     t.addEventListener("click", cliqueTelaModulo);
   }
   return t;
+}
+
+// Situação dos ajustes deste módulo no Ninho (e.configs, configs.cpp)
+const situacaoConfig = i => ((app.estado && app.estado.configs) || []).find(c => c.i === i) || {};
+const horaCurta = t => new Date(t * 1000).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+function mostrarSituacao(m) {
+  const c = situacaoConfig(m.i), el = $("telaModuloSituacao");
+  if (!el) return;
+  let cls = "ok", txt;
+  if (c.erro && !c.pendente) { cls = "erro"; txt = `O ${texto(m.nome)} recusou a última mudança: ${texto(c.erro)}. Os ajustes mostrados voltaram a ser os dele.`; }
+  else if (c.pendente) {
+    cls = "pendente";
+    txt = `Salvo no Ninho${c.salvo ? " às " + horaCurta(c.salvo) : ""}. <b>Esperando para ir ao ${texto(m.nome)}</b>: ` +
+      (m.via === "wifi" && m.no_ar ? "o Ninho tenta de novo pelo Wi-Fi a cada 2 minutos." : "vai pelo rádio quando ele der notícia (o João-de-Barro, na próxima leitura).") +
+      (c.erro ? ` Última tentativa: ${texto(c.erro)}.` : "");
+  } else if (c.entregue) txt = `Ajustes em dia: entregues ${c.via === "radio" ? "pelo rádio" : "pelo Wi-Fi"} em ${horaCurta(c.entregue)}.`;
+  else if (c.conhecida) txt = `Ajustes lidos do ${texto(m.nome)}. Ao salvar, o Ninho entrega ao módulo.`;
+  else { cls = ""; txt = ""; }
+  el.className = "situacao-config " + cls;
+  el.innerHTML = txt;
+  el.classList.toggle("oculto", !txt);
 }
 
 function abrirTelaModulo(i) {
@@ -2175,7 +2203,11 @@ function abrirTelaModulo(i) {
   $("formAjustes").classList.add("vendo-modulo");
   t.classList.remove("oculto");
   $("tituloPagina").textContent = "Ajustes · " + m.nome;
+  mostrarSituacao(m);
   abrirGrupoModulo(i, true);
+  // Enquanto a tela está aberta, a situação (entregue/pendente) é conferida a cada 4 s
+  clearInterval(abrirTelaModulo.relogio);
+  abrirTelaModulo.relogio = setInterval(() => { if (moduloAberto == null) clearInterval(abrirTelaModulo.relogio); else if (!DEMO) atualizar(); }, 4000);
   window.scrollTo(0, 0);
 }
 
@@ -2222,16 +2254,16 @@ async function abrirGrupoModulo(i, forcar) {
   const m = moduloPorI(i);
   if (!m || moduloAberto !== i) return;
   const corpo = telaModulo().querySelector(".corpo-modulo");
-  if (!m.senha) { corpo.innerHTML = formSenha(m); return; }
+  if (!m.senha && !situacaoConfig(i).conhecida && !DEMO) { corpo.innerHTML = formSenha(m); return; }
   if (corpo.querySelector("iframe") && !forcar) return;
   const outros = modulosDoWifi().filter(o => o.tipo === m.tipo && o.i !== m.i);
   corpo.innerHTML = `<iframe class="tela-modulo" title="Ajustes do ${texto(m.nome)}" src="${enderecoTela(m)}"></iframe>
-    ${DEMO ? `<p class="ajuda">Demonstração: a tela vem de ${ARQUIVO_DEMO[m.tipo]} (ponha o arquivo na mesma pasta). Na placa, vem do próprio módulo, pelo Ninho.</p>` : ""}
+    ${DEMO ? `<p class="ajuda">Demonstração: a tela vem de ${ARQUIVO_DEMO[m.tipo]} (ponha o arquivo na mesma pasta). Na placa, vem da memória do Ninho.</p>` : ""}
     ${outros.length ? `<div class="duas"><div class="campo"><label for="amCopiar${i}">Copiar os ajustes deste para</label><select id="amCopiar${i}">${outros.map(o => `<option value="${o.i}">${texto(o.nome)}</option>`).join("")}</select></div>
       <div class="campo"><span class="rotulo">&nbsp;</span><button type="button" class="btn contorno" data-acao="copiar">Copiar</button></div></div>
       <p class="ajuda">Nome, Wi-Fi, senhas, endereço do Drive e calibração do sensor não são copiados: cada módulo fica com os seus.</p>` : ""}
     <div class="downloads">${m.ip ? `<a class="btn contorno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele</a>` : ""}
-      <button type="button" class="btn contorno" data-acao="recarregar">Ler de novo</button>
+      ${m.via === "wifi" ? `<button type="button" class="btn contorno" data-acao="recarregar">Ler de novo do módulo</button>` : ""}
       <button type="button" class="btn contorno" data-acao="sair">Esquecer a senha</button></div>`;
   const f = corpo.querySelector("iframe");
   f.addEventListener("load", () => ajustarAltura(f));
@@ -2264,6 +2296,8 @@ async function cliqueTelaModulo(ev) {
       m.senha = true; toast("Senha guardada.");
       abrirGrupoModulo(i, true);
     } else if (acao === "recarregar") {
+      if (!DEMO) await api("/api/modulos/config/ler", {i});
+      toast("Ajustes lidos de novo do " + m.nome + ".");
       abrirGrupoModulo(i, true);
     } else if (acao === "copiar") {
       const destino = moduloPorI(Number($("amCopiar" + i).value));
@@ -2899,7 +2933,8 @@ prepararEstado(e => {
 
 // Modo demonstração: dois João-de-Barro, um Bem-te-vi e um Sabiá no Wi-Fi
 registrarGuia("ninho", {
-  demo: agora => ({solo: [], clima: null, rega: null, modulos: [], lora: {ligado: true, recebidas: 128, enviadas: 3, rssi: -97, snr: 6.5}, rede: [
+  demo: agora => ({solo: [], clima: null, rega: null, modulos: [],
+    configs: [{i: 0, conhecida: true, pendente: true, salvo: agora - 900}, {i: 3, conhecida: true, entregue: agora - 3600, via: "wifi"}], lora: {ligado: true, recebidas: 128, enviadas: 3, rssi: -97, snr: 6.5}, rede: [
     {i: 0, tipo: "joaodebarro", host: "joaodebarro", nome: "Café gotejo", senha: true, ip: "192.168.0.41", no_ar: true, visto_ha: 40, visto: agora - 40,
       estado: {nome: "Café gotejo", leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}, nuvem: {ligada: true, ultimo: agora - 3000}}},
     {i: 1, tipo: "joaodebarro", host: "joaodebarro-2", nome: "Café alto", ip: "192.168.0.42", no_ar: true, visto_ha: 70, visto: agora - 70,

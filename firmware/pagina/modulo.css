@@ -111,3 +111,7 @@ iframe.tela-modulo{width:100%;height:640px;border:0;display:block;background:tra
 .cabeca-modulo p{margin:2px 0 0}
 .cabeca-modulo .voltar{width:auto;padding:0 14px;flex:none}
 .tela-modulo-caixa .corpo-modulo{display:flex;flex-direction:column;gap:12px}
+.situacao-config{border-radius:10px;padding:10px 14px;font-size:13px;background:var(--chip);color:var(--destaque-escuro)}
+.situacao-config.pendente{background:var(--alerta-fundo);color:var(--alerta)}
+.situacao-config.erro{background:#FDECEA;color:var(--erro)}
+.alerta-texto{color:var(--alerta);font-weight:600}
