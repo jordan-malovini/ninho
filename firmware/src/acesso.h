@@ -11,10 +11,16 @@
 //   POST /api/modulo/senha  (token) {i, senha}  confere no módulo e guarda
 //   POST /api/modulo/sair   (token) {i}         esquece a senha
 //   POST /api/modulos/hora  (token)             passa a hora do Ninho para todos agora
+//
+// Clima para o Sabiá Lite: a cada 5 min, se há estação (Bem-te-vi pelo Wi-Fi ou
+// pelo rádio, com notícia de no máximo 15 min), o Ninho manda o clima a cada
+// Sabiá Lite com senha guardada: POST /api/comando {"acao":"climaNinho", ...}.
+// Sem estação, não manda nada, e o Sabiá Lite esconde o clima da página.
 #pragma once
 
 #include <Arduino.h>
 #include <WebServer.h>
+#include <math.h>
 
 namespace ninho {
 
@@ -36,5 +42,11 @@ bool acessoCabecalho(size_t i, String& nome, String& valor);
 // Confere a hora do módulo e acerta se estiver diferente da do Ninho.
 void acessoAcertarHora(size_t i);
 extern volatile bool acessoPedirHora;
+
+struct ClimaRepasse {  // NAN = sem leitura
+  float temperatura = NAN, umidade = NAN, pressao = NAN, chuvaHojeMm = NAN, ventoMs = NAN, rajadaMs = NAN;
+};
+void acessoClimaDoRadio(const ClimaRepasse& c);  // a última estação que falou pelo rádio (loop principal)
+void acessoRepassarClima();                       // manda o clima aos Sabiá Lite (tarefa dos módulos)
 
 }  // namespace ninho

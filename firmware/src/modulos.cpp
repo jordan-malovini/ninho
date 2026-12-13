@@ -167,7 +167,7 @@ void consultar(size_t i) {
 }
 
 void tarefa(void*) {
-  uint32_t ultimaProcura = 0, ultimaHora = 0;
+  uint32_t ultimaProcura = 0, ultimaHora = 0, ultimoClima = 0;
   size_t proximo = 0;
   for (;;) {
     const bool temRede = WiFi.isConnected() || WiFi.softAPgetStationNum() > 0;
@@ -189,6 +189,11 @@ void tarefa(void*) {
         }
         if (usado) acessoAcertarHora(i);
       }
+    }
+    // Clima do Bem-te-vi para os Sabiá Lite, a cada 5 min (o primeiro depois de 1 min, com os módulos já lidos)
+    if (temRede && (ultimoClima == 0 ? millis() > 60000 : millis() - ultimoClima > 5UL * 60 * 1000)) {
+      ultimoClima = millis();
+      acessoRepassarClima();
     }
     if (temRede) {
       for (size_t n = 0; n < MAX_REDE; n++) {

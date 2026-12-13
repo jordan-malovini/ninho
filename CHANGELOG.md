@@ -2,6 +2,11 @@
 
 ## [0.2] - em desenvolvimento
 
+### Adicionado (13/12/2026): clima do Bem-te-vi para o Sabiá Lite
+- A cada 5 min, se há estação com notícia de até 15 min (Bem-te-vi pelo Wi-Fi; senão, a última estação do rádio),
+  o Ninho manda o clima a cada Sabiá Lite que tem senha guardada: `POST /api/comando {"acao":"climaNinho", ...}`.
+  Sem estação, não manda nada, e o Sabiá Lite esconde o clima da página.
+
 ### Atualizado (13/12/2026)
 - Base comum 0.3.0: o gráfico comum ganhou pontos soltos (um por leitura), troca de forma na Semana e no Mês,
   séries só na dica e cartões que somem; a guia Clima ganhou o gráfico de raios (só aparece com detector).

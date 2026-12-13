@@ -250,6 +250,82 @@ bool acessoCabecalho(size_t i, String& nome, String& valor) {
   return valor.length() > 0;
 }
 
+// ------------------------------------------------------------ clima para o Sabiá Lite
+
+namespace {
+constexpr uint32_t CLIMA_VALIDO_MS = 15UL * 60 * 1000;
+ClimaRepasse climaRadio;
+uint32_t climaRadioMs = 0;
+
+bool temAlgum(const ClimaRepasse& c) {
+  return !isnan(c.temperatura) || !isnan(c.umidade) || !isnan(c.pressao) || !isnan(c.chuvaHojeMm) || !isnan(c.ventoMs);
+}
+
+// O primeiro Bem-te-vi do Wi-Fi que respondeu nos últimos 15 min.
+bool climaDoWifi(ClimaRepasse& c) {
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::BemTeVi || vistoHa > CLIMA_VALIDO_MS / 1000) continue;
+    const String bruto = moduloEstadoBruto(i);
+    JsonDocument filtro, e;
+    filtro["clima"] = true;
+    if (!bruto.length() || deserializeJson(e, bruto, DeserializationOption::Filter(filtro))) continue;
+    JsonVariantConst k = e["clima"];
+    auto valor = [&k](const char* campo) { return k[campo].is<float>() || k[campo].is<int>() ? k[campo].as<float>() : NAN; };
+    ClimaRepasse x;
+    x.temperatura = valor("temperatura");
+    x.umidade = valor("umidade");
+    x.pressao = valor("pressao");
+    x.chuvaHojeMm = valor("chuva_hoje_mm");
+    x.ventoMs = valor("vento_ms");
+    x.rajadaMs = valor("rajada_ms");
+    if (temAlgum(x)) {
+      c = x;
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
+
+void acessoClimaDoRadio(const ClimaRepasse& c) {
+  Travado t;
+  climaRadio = c;
+  climaRadioMs = millis() == 0 ? 1 : millis();
+}
+
+void acessoRepassarClima() {
+  ClimaRepasse c;
+  bool tem = climaDoWifi(c);  // o do Wi-Fi tem mais medidas
+  if (!tem) {
+    Travado t;
+    if (climaRadioMs && millis() - climaRadioMs < CLIMA_VALIDO_MS && temAlgum(climaRadio)) {
+      c = climaRadio;
+      tem = true;
+    }
+  }
+  if (!tem) return;  // sem estação: o Sabiá Lite não recebe nada e esconde o clima
+  JsonDocument d;
+  d["acao"] = "climaNinho";
+  auto por = [&d](const char* k, float v) { if (!isnan(v)) d[k] = v; };
+  por("temperatura", c.temperatura);
+  por("umidade", c.umidade);
+  por("pressao", c.pressao);
+  por("chuva_hoje_mm", c.chuvaHojeMm);
+  por("vento_ms", c.ventoMs);
+  por("rajada_ms", c.rajadaMs);
+  String corpo;
+  serializeJson(d, corpo);
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::SabiaLite || !acessoTemSenha(i)) continue;
+    const Resposta r = acessoPedir(i, "POST", "/api/comando", corpo);
+    Serial.printf("[ninho] clima -> Sabia Lite %u: %d\n", static_cast<unsigned>(i), r.codigo);
+  }
+}
+
 void acessoAcertarHora(size_t i) {
   IPAddress ip;
   TipoModulo tipo;
