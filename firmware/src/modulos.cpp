@@ -7,6 +7,7 @@
 
 #include "Base.h"
 #include "acesso.h"
+#include "configs.h"
 
 namespace ninho {
 
@@ -195,6 +196,7 @@ void tarefa(void*) {
       ultimoClima = millis();
       acessoRepassarClima();
     }
+    if (temRede) configsTick();  // ajustes pendentes e cópias novas (um módulo por volta)
     if (temRede) {
       for (size_t n = 0; n < MAX_REDE; n++) {
         const size_t i = (proximo + n) % MAX_REDE;
@@ -256,6 +258,7 @@ void rotaEsquecer() {
   }
   salvar(i);
   acessoEsquecer(i);
+  configsEsquecer(i);
   comum::responderOk();
 }
 

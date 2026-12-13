@@ -6,6 +6,7 @@
 
 #include "Base.h"
 #include "Hora.h"
+#include "configs.h"
 #include "modulos.h"
 
 namespace ninho {
@@ -296,6 +297,8 @@ class RotaDosModulos : public RequestHandler {
       return true;
     }
     String caminho = uri.substring(barra);
+    // Página, ajustes, estado e entrar: o Ninho responde da memória (configs.cpp)
+    if (configsTratar(s, i, metodo, caminho)) return true;
     if (caminho.endsWith("/api/firmware") || caminho.endsWith("/api/atualizar")) {
       s.send(400, "application/json", "{\"erro\":\"atualize o firmware em Ajustes > Atualizar do Ninho ou na pagina do modulo\"}");
       return true;

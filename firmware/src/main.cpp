@@ -15,6 +15,7 @@
 #include "registro.h"
 #include "lora.h"
 #include "acesso.h"
+#include "configs.h"
 #include "atualizacao.h"
 #include "pinos.h"
 
@@ -42,6 +43,7 @@ static const char* nomeBateria(uint16_t mV) { return mV >= 3800 ? "boa" : mV >= 
 
 static void preencherEstado(JsonObject e) {
   ninho::modulosEstado(e);
+  ninho::configsEstado(e);
   ninho::registroEstado(e);
   ninho::loraEstado(e);
   ninho::atualizacaoEstado(e);
@@ -171,6 +173,7 @@ static void rotaRegaRadio() {
 
 static void rotas(WebServer& s) {
   ninho::modulosRotas(s);
+  ninho::configsRotas(s);
   ninho::registroRotas(s);
   ninho::atualizacaoRotas(s);
   s.on("/api/rega/radio", HTTP_POST, rotaRegaRadio);
@@ -187,6 +190,7 @@ void setup() {
   g.historico = ninho::registroHistorico;
   g.enviarNuvem = ninho::registroEnviarNuvem;
   comum::iniciar(g);
+  ninho::configsIniciar();  // antes da tarefa dos módulos
   ninho::modulosIniciar();
   ninho::registroIniciar(central);
   if (esp_now_init() == ESP_OK) {

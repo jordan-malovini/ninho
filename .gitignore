@@ -22,3 +22,4 @@ firmware/include/pagina_gz.h
 
 # Gerados na compilação (comum/firmware/montar_pagina.py)
 firmware/include/modulo_gerado.h
+firmware/include/paginas_modulos.h
