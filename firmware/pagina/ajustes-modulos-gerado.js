@@ -402,6 +402,7 @@ function configPadrao() {
     });
   }
   return {
+    lora_ligado: false, lora_sck: 12, lora_miso: 13, lora_mosi: 11, lora_cs: 14, lora_dio1: 3, lora_busy: 44, lora_reset: -1,
     // Agenda: 3 programas, como nos controladores comerciais. No exemplo, o A
     // rega a aspersão de madrugada e o B rega o gotejo à noite.
     programas: [
@@ -574,6 +575,13 @@ function htmlAjustes() {
       ${campoInterruptor("display.logoEmRepouso", "Em repouso, mostrar o logo e a hora", "Desligado, a tela fica em branco (com a luz de fundo acesa).")}
       ${campoInterruptor("display.girar", "Girar a imagem 180°", "Para a tela montada de cabeça para baixo na caixa.")}
       ${campoInterruptor("display.travarComandos", "Travar comandos no display", "O display só mostra informações; ligar e parar ficam só pela página.")}`),
+    grupo("Rádio LoRa", "longo alcance, opcional", `
+      <p class="ajuda">Com o LoRa, o Sabiá Lite ouve o Bem-te-vi e os João-de-Barro e recebe as ordens do Ninho a quilômetros, sem Wi-Fi. Sem o rádio, tudo segue pelo Wi-Fi. Os pinos sugeridos dividem o barramento do display (SCK 12, MOSI 11). Vale depois de reiniciar.</p>
+      ${campoInterruptor("lora_ligado", "Usar o rádio LoRa", "Desligado, nem procura o rádio.")}
+      <div class="duas">${campoNumero("lora_sck", "SCK", "", 'min="-1" max="48" step="1"')}${campoNumero("lora_miso", "MISO", "", 'min="-1" max="48" step="1"')}</div>
+      <div class="duas">${campoNumero("lora_mosi", "MOSI", "", 'min="-1" max="48" step="1"')}${campoNumero("lora_cs", "CS (NSS)", "", 'min="-1" max="48" step="1"')}</div>
+      <div class="duas">${campoNumero("lora_dio1", "DIO1", "", 'min="-1" max="48" step="1"')}${campoNumero("lora_busy", "BUSY", "", 'min="-1" max="48" step="1"')}</div>
+      ${campoNumero("lora_reset", "RESET", "", 'min="-1" max="48" step="1"', "-1 = não ligado.")}`),
     grupo("Segurança", "senha e sessão", `
       <p class="ajuda">Este aparelho fica lembrado depois de entrar. Toque em "Sair" para esquecê-lo. Trocar a senha esquece todos.</p>
       <div class="campo"><label for="novaSenha">Nova senha da página</label><input type="password" id="novaSenha" autocomplete="new-password" minlength="6">
