@@ -174,8 +174,9 @@ dialog .acoes-dialogo .btn{flex:1}
 .lista .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--trilho);border-radius:10px}
 .lista .item b{font-weight:600}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.graficos{display:grid;gap:12px}
-@media (min-width:900px){.graficos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.graficos{display:grid;gap:12px}  /* um gráfico por linha, de ponta a ponta (padrão de todos os módulos) */
+#soloSensores{grid-template-columns:repeat(var(--colunas-cel,2),minmax(0,1fr))}
+@media (min-width:900px){#soloSensores{grid-template-columns:repeat(var(--colunas,2),minmax(0,1fr))}}
 
 /* --- do módulo --- */
 /* Ninho: cartões dos módulos no Painel */
@@ -867,7 +868,8 @@ function iniciarPagina() {
    Cada gráfico: titulo, unidade, casas, tipo ("linha", "barras" ou "pontos": um
    ponto por leitura, sem juntar), min/max/marcasY (sem eles a escala se ajusta aos
    dados), folga (margem da escala automática), faixas(), vazio (texto quando não há
-   dado), rotuloY(v) (texto das marcas do eixo), quando() (false: o cartão some) e
+   dado), limites() ([{valor, cor, nome, acima}]: linha colorida com o nome no canto,
+   como no João-de-Barro), rotuloY(v) (texto das marcas do eixo), quando() (false: o cartão some) e
    longo: {...} (o que muda na Semana e no Mês, ex.: pontos no Dia e barras no resto).
    Cada série: nome, cor, buscar(t0, t1), juntar ("media", "max", "min" ou "soma")
    para os pontos de um mesmo bloco, e oculta (não desenha; só aparece na dica).
@@ -1014,6 +1016,11 @@ function criarGraficos(id, defs, op = {}) {
       }
     }
     if (per.agora > per.t0 && per.agora < per.t1) s += `<line x1="${X(per.agora)}" x2="${X(per.agora)}" y1="${T}" y2="${H - B}" stroke="#8A948E"/>`;
+    // Limites como no João-de-Barro (e na Raks): linha da cor da faixa e o nome no canto direito.
+    for (const l of (d.limites ? d.limites() : [])) {
+      s += `<line x1="${E}" x2="${W - D}" y1="${Y(l.valor)}" y2="${Y(l.valor)}" stroke="${l.cor}" stroke-width="1.6"/>`;
+      s += `<text x="${W - D - 6}" y="${Y(l.valor) + (l.acima ? -5 : 13)}" text-anchor="end" font-size="11" font-weight="600" fill="${l.cor}">${texto(l.nome)}</text>`;
+    }
 
     if (todos.length) {
       series.forEach((se, i) => {
@@ -1294,6 +1301,9 @@ function criarGraficos(id, defs, op = {}) {
   const grafico = criarGrafico("soloGrafico", {
     titulo: "Umidade do solo", unidade: "%", min: 0, max: 100, marcasY: [0, 25, 50, 75, 100], diasGuardados: 75,
     faixas: () => { const L = limites(); return [{de: L.encharcado, ate: 100, cor: "#2B6CA3"}, {de: L.atencao, ate: L.encharcado, cor: "#2F6B4F"}, {de: L.critico, ate: L.atencao, cor: "#B7791F"}, {de: 0, ate: L.critico, cor: "#B42318"}]; },
+    limites: () => { const L = limites(); return [
+      {valor: L.encharcado, cor: "#2B6CA3", nome: "Encharcado", acima: true}, {valor: L.encharcado, cor: "#2F6B4F", nome: "Ideal"},
+      {valor: L.atencao, cor: "#B7791F", nome: "Atenção"}, {valor: L.critico, cor: "#B42318", nome: "Crítico"}]; },
     legenda: [{nome: "Encharcado", cor: "var(--agua)"}, {nome: "Ideal", cor: "var(--destaque)"}, {nome: "Atenção", cor: "var(--calor)"}, {nome: "Crítico", cor: "var(--erro)"}],
     buscar: async (t0, t1) => escolhido == null ? [] :
       ((await api(`/api/historico?serie=solo-${escolhido}&desde=${Math.floor(t0)}&ate=${Math.floor(t1)}`)).pontos || []).map(([t, u]) => [t, u / 10])
@@ -1304,6 +1314,9 @@ function criarGraficos(id, defs, op = {}) {
     abrir: () => grafico.desenhar(),
     estado(e) {
       const lista = e.solo || [];
+      // No computador os cartões dividem a linha: 2 = meio a meio, até 5 por linha.
+      $("soloSensores").style.setProperty("--colunas", Math.max(1, Math.min(5, lista.length)));
+      $("soloSensores").style.setProperty("--colunas-cel", Math.max(1, Math.min(2, lista.length)));
       $("soloSensores").innerHTML = lista.length ? lista.map(s => `
         <div class="cartao estado ${texto(s.estado)}">
           <div class="linha"><span class="suave">${texto(s.nome)}</span><span class="selo">${NOMES[s.estado] || "Sem leitura"}</span></div>
@@ -1587,6 +1600,7 @@ function criarGraficos(id, defs, op = {}) {
   });
   mostrarLinkPainel();
 
+  const desde0 = p => meiaNoite(+p.get("desde"));
   let primeiro = true;
   registrarGuia("graficos", {
     abrir: () => app.estado && grafico().desenhar(),
@@ -1598,6 +1612,13 @@ function criarGraficos(id, defs, op = {}) {
       const serie = String(p.get("serie"));
       if (!serie.includes(".")) return null;
       const [host, s] = serie.split(".");
+      if (s.startsWith("raio")) {  // poucos pontos: um por raio, ou um por dia
+        const pontos = [];
+        for (let t = desde0(p); t < Math.min(+p.get("ate"), Date.now() / 1000); t += s === "raios" ? DIA : 900)
+          if (s === "raios") pontos.push([t + 43200, (new Date(t * 1000).getDate() % 3 ? 0 : 20 + new Date(t * 1000).getDate()) * 10]);
+          else if (((t / 3600) % 24) > 16 && ((t / 3600) % 24) < 19) pontos.push([t, (5 + Math.abs(((t / 900) % 12) - 6) * 5) * 10]);
+        return {pontos};
+      }
       const base = {umidade: host.startsWith("joao") ? (host.endsWith("2") ? 380 : 580) : 650, temperatura: 245, chuva: 0, bateria_mv: 39000, vento: 25, rajada: 60, pressao: 10120, luz: 300000, setor: 0}[s] || 100;
       const amp = {umidade: 90, temperatura: 60, bateria_mv: 600, vento: 15, rajada: 30, pressao: 40, luz: 300000}[s] || 0;
       const desde = +p.get("desde"), ate = Math.min(+p.get("ate"), Date.now() / 1000), passo = Math.max(1800, Math.floor((ate - desde) / 400)), pontos = [];
@@ -1785,7 +1806,8 @@ const NOMES_UNIDADE = {"%": "Umidade (%)", "°C": "Temperatura (°C)", mm: "Chuv
 const SERIES_POR_TIPO = {
   joaodebarro: [["umidade", "Umidade do solo", "%"], ["bateria_mv", "Bateria", "mV"]],
   bemtevi: [["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"],
-    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"]],
+    ["vento", "Vento", "m/s"], ["rajada", "Rajada", "m/s"], ["pressao", "Pressão", "hPa"], ["luz", "Luz", "lux"],
+    ["raio", "Raios (distância)", "km"], ["raios", "Raios no dia", "raios"]],
   sabia: [["setor", "Setor regando", "setor"], ["temperatura", "Temperatura", "°C"], ["umidade", "Umidade do ar", "%"], ["chuva", "Chuva do dia", "mm"], ["vento", "Vento", "m/s"]],
   sabialite: [["setor", "Setor regando", "setor"]]
 };
@@ -2447,7 +2469,8 @@ registrarGuia("ninho", {
     {i: 1, tipo: "joaodebarro", host: "joaodebarro-2", nome: "Café alto", ip: "192.168.0.42", no_ar: true, visto_ha: 70, visto: agora - 70,
       estado: {nome: "Café alto", leitura: {umidade: 28.2, estado: "critico", bateria: "fraca", tempo: agora - 1500}}},
     {i: 2, tipo: "bemtevi", host: "bemtevi", nome: "", ip: "192.168.0.43", no_ar: true, visto_ha: 20, visto: agora - 20,
-      estado: {nome: "Estação", clima: {temperatura: 27.4, umidade: 64, pressao: 1012, chuva_hoje_mm: 3.2, vento_ms: 2.5, rajada_ms: 6.1, luz: 42000, tempo: agora - 60},
+      estado: {nome: "Estação", clima: {temperatura: 27.4, umidade: 64, pressao: 1012, chuva_hoje_mm: 3.2, vento_ms: 2.5, rajada_ms: 6.1, luz: 42000,
+        raio_km: 8, raios_hora: 14, raio_tendencia: "aproximando", raios_hoje: 37, tempo: agora - 60},
         registro: {ok: true, cartao: true, dias: 12}}},
     {i: 3, tipo: "sabia", host: "sabia", nome: "Sabiá do café", senha: true, ip: "192.168.0.50", no_ar: true, visto_ha: 10, visto: agora - 10,
       estado: {versao: "0.4.0", sistema: {drive: {ativo: true, erro: null}, cartaoSd: {ok: true}}, sessao: {senhaPadrao: false},

@@ -608,6 +608,33 @@ void registroEstado(JsonObject e) {
   if (erroDrive[0]) r["erro_drive"] = erroDrive;
 }
 
+// Raios: quem guarda cada raio é o Bem-te-vi (src/registro.cpp de lá). O Ninho pede a ele
+// na hora, pelo Wi-Fi, em vez de guardar uma cópia. `i` = o módulo; -1 = o primeiro Bem-te-vi.
+static void historicoDoBemTeVi(int i, const char* serie, uint32_t desde, uint32_t ate, JsonArray pontos) {
+  IPAddress ip;
+  TipoModulo tipo = TipoModulo::Outro;
+  for (size_t k = 0; k < MAX_REDE && i < 0; k++)
+    if (moduloAlvo(k, ip, tipo) && tipo == TipoModulo::BemTeVi) i = static_cast<int>(k);
+  if (i < 0 || !moduloAlvo(static_cast<size_t>(i), ip, tipo) || tipo != TipoModulo::BemTeVi) return;
+  HTTPClient http;
+  http.setConnectTimeout(1500);
+  http.setTimeout(4000);
+  char url[120];
+  snprintf(url, sizeof(url), "http://%s/api/historico?serie=%s&desde=%lu&ate=%lu", ip.toString().c_str(), serie,
+           static_cast<unsigned long>(desde), static_cast<unsigned long>(ate));
+  if (!http.begin(url)) return;
+  if (http.GET() == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, http.getStream()))
+      for (JsonVariantConst p : doc["pontos"].as<JsonArrayConst>()) pontos.add(p);
+  }
+  http.end();
+}
+
+static bool ehSerieDeRaio(const char* campo) {
+  return !strcmp(campo, "raio") || !strcmp(campo, "raios") || !strcmp(campo, "raio_min");
+}
+
 static bool ehSerieDeClima(const char* serie) {
   static const char* const SERIES[] = {"temperatura", "temperatura_min", "umidade", "pressao", "luz", "chuva", "vento", "rajada"};
   for (const char* s : SERIES)
@@ -616,7 +643,20 @@ static bool ehSerieDeClima(const char* serie) {
 }
 
 void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArray pontos) {
-  if (!temArquivos || ate <= desde) return;
+  if (ate <= desde) return;
+  if (ehSerieDeRaio(serie)) return historicoDoBemTeVi(-1, serie, desde, ate, pontos);  // guia Clima
+  if (const char* p = strchr(serie, '.')) {  // guia Gráficos: "<host>.raios" de um Bem-te-vi
+    if (ehSerieDeRaio(p + 1)) {
+      const String host = String(serie).substring(0, p - serie);
+      for (size_t k = 0; k < MAX_REDE; k++) {
+        ModuloRede m;
+        uint32_t v;
+        if (moduloCopia(k, m, v) && host == m.host) return historicoDoBemTeVi(static_cast<int>(k), p + 1, desde, ate, pontos);
+      }
+      return;
+    }
+  }
+  if (!temArquivos) return;
   // Qual módulo e qual série
   String modulo, campo;
   const char* ponto = strchr(serie, '.');

@@ -34,6 +34,7 @@
   });
   mostrarLinkPainel();
 
+  const desde0 = p => meiaNoite(+p.get("desde"));
   let primeiro = true;
   registrarGuia("graficos", {
     abrir: () => app.estado && grafico().desenhar(),
@@ -45,6 +46,13 @@
       const serie = String(p.get("serie"));
       if (!serie.includes(".")) return null;
       const [host, s] = serie.split(".");
+      if (s.startsWith("raio")) {  // poucos pontos: um por raio, ou um por dia
+        const pontos = [];
+        for (let t = desde0(p); t < Math.min(+p.get("ate"), Date.now() / 1000); t += s === "raios" ? DIA : 900)
+          if (s === "raios") pontos.push([t + 43200, (new Date(t * 1000).getDate() % 3 ? 0 : 20 + new Date(t * 1000).getDate()) * 10]);
+          else if (((t / 3600) % 24) > 16 && ((t / 3600) % 24) < 19) pontos.push([t, (5 + Math.abs(((t / 900) % 12) - 6) * 5) * 10]);
+        return {pontos};
+      }
       const base = {umidade: host.startsWith("joao") ? (host.endsWith("2") ? 380 : 580) : 650, temperatura: 245, chuva: 0, bateria_mv: 39000, vento: 25, rajada: 60, pressao: 10120, luz: 300000, setor: 0}[s] || 100;
       const amp = {umidade: 90, temperatura: 60, bateria_mv: 600, vento: 15, rajada: 30, pressao: 40, luz: 300000}[s] || 0;
       const desde = +p.get("desde"), ate = Math.min(+p.get("ate"), Date.now() / 1000), passo = Math.max(1800, Math.floor((ate - desde) / 400)), pontos = [];
