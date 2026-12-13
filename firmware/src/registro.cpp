@@ -309,13 +309,18 @@ void acharEventos() {
 
 // ------------------------------------------------------------- rotas
 
+// GET /api/eventos?n=150 (os últimos) ou ?desde=AAAA-MM-DD&ate=AAAA-MM-DD (o período, até 1500)
 void tratarEventos() {
-  const int n = constrain(comum::servidor().arg("n").toInt() ?: 100, 1, 300);
+  WebServer& srv = comum::servidor();
+  const String desde = srv.arg("desde"), ate = srv.arg("ate");
+  const bool periodo = desde.length() == 10 && ate.length() == 10;
+  const int n = periodo ? 1500 : constrain(srv.arg("n").toInt() ?: 100, 1, 300);
   std::vector<String> linhas;
   File f = arquivos->open(ARQUIVO_EVENTOS, FILE_READ);
   if (f) {
     char linha[160];
     while (lerLinha(f, linha, sizeof(linha))) {
+      if (periodo && (strncmp(linha, desde.c_str(), 10) < 0 || strncmp(linha, ate.c_str(), 10) > 0)) continue;
       linhas.push_back(linha);
       if (linhas.size() > static_cast<size_t>(n)) linhas.erase(linhas.begin());
     }
@@ -334,15 +339,34 @@ void tratarEventos() {
   comum::responderJson(200, doc);
 }
 
+// "AAAA-MM-DD" -> dia (o mesmo número de diaDe). false se não for uma data.
+static bool diaDaData(const String& texto, uint32_t& dia) {
+  int a, m, d;
+  if (texto.length() != 10 || sscanf(texto.c_str(), "%4d-%2d-%2d", &a, &m, &d) != 3 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  dia = static_cast<uint32_t>(diasDesde1970(a, m, d));
+  return true;
+}
+
 // Mínimo, máximo e média de cada série de cada módulo, um dia por vez.
+// GET /api/relatorio?dias=7 (os últimos) ou ?desde=AAAA-MM-DD&ate=AAAA-MM-DD (até 62 dias).
 void tratarRelatorio() {
   if (!comum::horaValida()) return comum::erro(400, "o Ninho ainda está sem hora certa");
-  const int dias = constrain(comum::servidor().arg("dias").toInt() ?: 7, 1, 31);
+  WebServer& srv = comum::servidor();
   const uint32_t hoje = diaDe(comum::agora());
+  uint32_t primeiro, ultimo;
+  if (diaDaData(srv.arg("desde"), primeiro) && diaDaData(srv.arg("ate"), ultimo)) {
+    if (ultimo > hoje) ultimo = hoje;
+    if (ultimo < primeiro) return comum::erro(400, "o fim do periodo vem antes do comeco");
+    if (ultimo - primeiro > 61) return comum::erro(400, "o periodo pode ter no maximo 62 dias");
+  } else {
+    const int dias = constrain(srv.arg("dias").toInt() ?: 7, 1, 62);
+    ultimo = hoje;
+    primeiro = hoje - dias + 1;
+  }
   JsonDocument doc;
   JsonArray lista = doc["dias"].to<JsonArray>();
   char caminho[20], linha[256], modulo[40];
-  for (uint32_t dia = hoje - dias + 1; dia <= hoje; dia++) {
+  for (uint32_t dia = primeiro; dia <= ultimo; dia++) {
     std::map<String, Resumo> resumos;  // "modulo|serie"
     caminhoDoDia(dia, caminho);
     File f = arquivos->open(caminho, FILE_READ);

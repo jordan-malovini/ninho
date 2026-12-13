@@ -48,6 +48,7 @@
   "scripts": [
     "grafico-geral.js",
     "ajustes-modulos.js",
-    "atualizar.js"
+    "atualizar.js",
+    "relatorio.js"
   ]
 }

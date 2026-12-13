@@ -2,6 +2,14 @@
 
 ## [0.2] - em desenvolvimento
 
+### Adicionado (13/12/2026): relatório do período
+- Histórico › Relatório no modelo aprovado (A4, 3 páginas): resumo com destaques montados dos dados, clima
+  (temperatura, chuva, vento, umidade e raios por dia), solo (umidade com as faixas, dias em cada faixa, bateria),
+  irrigação (minutos por dia e tabela por setor, das regas anotadas na linha do tempo), ocorrências, módulos e
+  anotações. Período: últimos 7 dias, últimos 30 dias, mês passado ou duas datas (até 62 dias). Prévia na página,
+  Imprimir (ou Salvar como PDF) e Abrir em outra aba (`pagina/relatorio.js`).
+- `/api/relatorio` e `/api/eventos` aceitam `desde` e `ate` (AAAA-MM-DD).
+
 ### Mudado (13/12/2026): ajustes finos
 - Solo: cartões dos sensores dividem a linha (2 = meio a meio, até 5 por linha); gráfico com as linhas de limite
   e os nomes na ponta, como no João-de-Barro (`limites()` no gráfico comum).

@@ -1,9 +1,9 @@
 /* Guia HISTÓRICO do Ninho.
-   GET /api/relatorio?dias=7 -> {dias: [{dia, modulos: {host: {serie: [min, max, media, n]}}}]}
+   O relatório do período fica em relatorio.js.
    GET /api/eventos?n=150    -> {eventos: [["AAAA-MM-DD HH:MM", modulo, texto], ...]} (o mais novo primeiro)
    Conferência: GET <endereço do Apps Script>?conferir=1 (tools/drive/Codigo.gs), direto do navegador. */
 (() => {
-  let eventos = [], ultimoRelatorio = null;
+  let eventos = [], relatorioFeito = false;
   const SERIES = {
     joaodebarro: [["umidade", "Umidade do solo", "%", "faixa"], ["bateria_mv", "Bateria (mínima)", "mV", "min"]],
     bemtevi: [["temperatura", "Temperatura", "°C", "faixa"], ["umidade", "Umidade do ar (média)", "%", "media"], ["chuva", "Chuva", "mm", "soma"], ["rajada", "Rajada máxima", "m/s", "max"]],
@@ -22,54 +22,6 @@
     if (m) return m.tipo;
     const r = /^radio-(\w+)-/.exec(host);
     return r ? TIPO_DO_RADIO[r[1]] : (Object.keys(TIPOS_MODULO).find(t => host.replace(/[-\d].*$/, "") === t) || "outro");
-  }
-
-  // Junta os dias: mínimo dos mínimos, máximo dos máximos, média ponderada; chuva = soma do máximo de cada dia
-  function semana(dias, host, serie, como) {
-    let min = Infinity, max = -Infinity, soma = 0, n = 0, total = 0, temDado = false;
-    for (const d of dias) {
-      const v = d.modulos[host] && d.modulos[host][serie];
-      if (!v) continue;
-      temDado = true;
-      min = Math.min(min, v[0]); max = Math.max(max, v[1]); soma += v[2] * v[3]; n += v[3]; total += v[1];
-    }
-    if (!temDado) return "–";
-    if (como === "faixa") return num(min, 1) + " a " + num(max, 1);
-    if (como === "min") return num(min);
-    if (como === "max") return num(max, 1);
-    if (como === "soma") return num(total, 1);
-    return num(soma / n, 0);
-  }
-
-  function regasDaSemana(host) {
-    return eventos.filter(ev => ev[1] === host && /começou a regar/.test(ev[2]));
-  }
-
-  async function carregarRelatorio() {
-    try {
-      ultimoRelatorio = DEMO ? demoRelatorio() : await api("/api/relatorio?dias=7");
-      desenharRelatorio();
-    } catch (e) { definir("relatorioPeriodo", e.message); }
-  }
-
-  function desenharRelatorio() {
-    const r = ultimoRelatorio;
-    if (!r) return;
-    {
-      const dias = r.dias || [];
-      if (!dias.length) return;
-      definir("relatorioPeriodo", "De " + dias[0].dia.split("-").reverse().join("/") + " a " + dias[dias.length - 1].dia.split("-").reverse().join("/"));
-      const hosts = [...new Set(dias.flatMap(d => Object.keys(d.modulos)))];
-      $("relatorioCorpo").innerHTML = hosts.length ? hosts.map(h => {
-        const tipo = tipoDoHost(h), series = SERIES[tipo] || [];
-        const regas = regasDaSemana(h);
-        const linhas = series.map(([s, rot, un, como]) => `<div><span class="suave">${rot}</span><span>${semana(dias, h, s, como)} ${un}</span></div>`);
-        if (tipo === "sabia" || tipo === "sabialite") linhas.push(`<div><span class="suave">Regas</span><span>${regas.length}</span></div>`);
-        const diasComDado = dias.filter(d => d.modulos[h]).length;
-        linhas.push(`<div><span class="suave">Dias com registro</span><span>${diasComDado} de ${dias.length}</span></div>`);
-        return `<div class="relatorio-modulo"><p class="titulo-secao">${texto(nomeDoHost(h))} <small class="suave">${(TIPOS_MODULO[tipo] || {nome: ""}).nome}</small></p><div class="status-lista">${linhas.join("")}</div></div>`;
-      }).join("") : `<p class="suave">Ainda não há registro nesta semana.</p>`;
-    }
   }
 
   function desenharEventos() {
@@ -108,9 +60,9 @@
   }
 
   registrarGuia("historico", {
-    abrir() { carregarEventos().then(carregarRelatorio); },
+    abrir() { carregarEventos(); if (!relatorioFeito && app.estado) { relatorioFeito = true; relatorio.gerar(); } },
     estado(e) {
-      if (app.pagina === "historico") { desenharRelatorio(); desenharEventos(); }  // nomes dos módulos chegaram
+      if (app.pagina === "historico") { desenharEventos(); if (!relatorioFeito) { relatorioFeito = true; relatorio.gerar(); } }  // nomes dos módulos chegaram
       const r = e.registro;
       if (r) definir("historicoTexto", "O registro de todos os módulos, em planilha. Guardado " + (r.cartao ? "no cartão SD" : "na memória da placa" + (r.uso_pct != null ? " (" + r.uso_pct + "% usada)" : "")) + ", a cada " + r.intervalo_min + " min." + (r.ok === false ? " Atenção: a gravação está falhando." : ""));
     },
@@ -118,17 +70,9 @@
   });
   $("eventosFiltro").onchange = desenharEventos;
   $("btnConferir").onclick = conferir;
-  $("btnImprimirRelatorio").onclick = () => { document.body.classList.add("imprimindo-relatorio"); window.print(); document.body.classList.remove("imprimindo-relatorio"); };
 
   /* modo demonstração */
   function demoDia(d) { return new Date(Date.now() - d * 86400000).toLocaleDateString("sv"); }
-  function demoRelatorio() {
-    return {dias: [6, 5, 4, 3, 2, 1, 0].map(d => ({dia: demoDia(d), modulos: {
-      joaodebarro: {umidade: [48 + d, 66 - d, 57, 144], bateria_mv: [3880, 4010, 3950, 144]},
-      "joaodebarro-2": {umidade: [27 + d, 44, 35, 144], bateria_mv: [3420, 3500, 3460, 144]},
-      bemtevi: {temperatura: [18.2 + d / 2, 31.4 - d / 3, 24.6, 144], umidade: [41, 92, 66, 144], chuva: [0, d === 2 ? 12.4 : d === 5 ? 3.2 : 0, 0, 144], rajada: [0, 7.5 + d, 2, 144]},
-      sabia: {chuva: [0, d === 2 ? 11.8 : 0, 0, 144], temperatura: [18.6, 31, 24.9, 144], setor: [0, 4, 1, 144]}}}))};
-  }
   function demoEventos() {
     const ag = Date.now(), f = ms => { const d = new Date(ag - ms); return d.toLocaleDateString("sv") + " " + d.toTimeString().slice(0, 5); };
     return {eventos: [
