@@ -1,7 +1,7 @@
 /* =====================================================================
    NINHO: junta todos os módulos num lugar só.
    O /api/estado do Ninho traz:
-     "rede":    [{i, tipo, host, nome, ip, visto, visto_ha, no_ar, estado}]  módulos do Wi-Fi da casa,
+     "rede":    [{i, tipo, host, nome, ip, visto, visto_ha, no_ar, estado}]  módulos do Wi-Fi,
                 com o /api/estado de cada um do jeito que ele mandou (Sabiá, Sabiá Lite, Bem-te-vi, João-de-Barro);
      "modulos": [{id, tipo, nome, visto, no_ar}]  módulos ouvidos pelo rádio, já resumidos em solo/clima/rega.
    Antes das guias, prepararEstado() monta:
@@ -105,10 +105,19 @@ prepararEstado(e => {
     const t = TIPOS_MODULO[r.tipo] ? r.tipo : "outro";
     quantos[t] = (quantos[t] || 0) + 1;
     const x = r.estado || null;
-    todos.push({chave: "w" + r.i, i: r.i, via: "wifi", tipo: t, host: r.host, ip: r.ip, no_ar: !!r.no_ar, senha: !!r.senha,
+    // "radio-<tipo>-<id>": módulo que fala só pelo rádio, com lugar na lista para ter os Ajustes no Ninho
+    const soRadio = /^radio-/.test(r.host || "");
+    todos.push({chave: "w" + r.i, i: r.i, via: soRadio ? "radio" : "wifi", tipo: t, host: r.host, ip: r.ip, no_ar: !!r.no_ar, senha: !!r.senha,
       visto_ha: r.visto_ha, nome: r.nome || (x && x.nome) || (TIPOS_MODULO[t] ? TIPOS_MODULO[t].nome : r.host) + (quantos[t] > 1 ? " " + quantos[t] : ""), e: x});
   }
   for (const r of e.modulos || []) {
+    const lugar = todos.find(m => m.host === "radio-" + (TIPO_DO_RADIO[r.tipo] || "outro") + "-" + r.id);
+    if (lugar) {  // o mesmo módulo: fica um só, com o que o rádio sabe dele
+      lugar.id = r.id; lugar.no_ar = lugar.no_ar || !!r.no_ar;
+      if (r.visto) lugar.visto_ha = Math.max(0, e.agora - r.visto);
+      if (!lugar.nome || /^radio-/.test(lugar.nome)) lugar.nome = r.nome;
+      continue;
+    }
     todos.push({chave: "r" + r.id, id: r.id, via: "radio", host: "radio-" + r.tipo + "-" + r.id, tipo: TIPO_DO_RADIO[r.tipo] || "outro", nome: r.nome, no_ar: !!r.no_ar,
       visto_ha: r.visto ? Math.max(0, e.agora - r.visto) : null, e: null});
   }
@@ -133,7 +142,9 @@ prepararEstado(e => {
 
 // Modo demonstração: dois João-de-Barro, um Bem-te-vi e um Sabiá no Wi-Fi
 registrarGuia("ninho", {
-  demo: agora => ({solo: [], clima: null, rega: null, modulos: [], lora: {ligado: true, recebidas: 128, enviadas: 3, rssi: -97, snr: 6.5}, rede: [
+  demo: agora => ({solo: [], clima: null, rega: null, modulos: [],
+    configs: [{i: 0, conhecida: true, entregue: agora - 7200, via: "wifi"}, {i: 3, conhecida: true, entregue: agora - 3600, via: "wifi"},
+      {i: 5, conhecida: true, pendente: true, salvo: agora - 900}], lora: {ligado: true, recebidas: 128, enviadas: 3, rssi: -97, snr: 6.5}, rede: [
     {i: 0, tipo: "joaodebarro", host: "joaodebarro", nome: "Café gotejo", senha: true, ip: "192.168.0.41", no_ar: true, visto_ha: 40, visto: agora - 40,
       estado: {nome: "Café gotejo", leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}, nuvem: {ligada: true, ultimo: agora - 3000}}},
     {i: 1, tipo: "joaodebarro", host: "joaodebarro-2", nome: "Café alto", ip: "192.168.0.42", no_ar: true, visto_ha: 70, visto: agora - 70,
@@ -147,7 +158,8 @@ registrarGuia("ninho", {
         atual: {setor: 2, fase: "regando", restanteS: 840, duracaoS: 2400, bomba: true}, fila: [{setor: 3, duracaoS: 1800}],
         proximaRega: {programa: "A", hora: "06:00", quando: "amanhã"}, pausaChuvaDias: 0, retomada: null,
         clima: {tempC: 27.9, umidadePct: 61, chuvaHojeMm: 3.0}, setores: [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({saldoPct: 50 + n * 4, proxima: null}))}},
-    {i: 4, tipo: "sabialite", host: "sabialite", nome: "", ip: "192.168.0.51", no_ar: false, visto_ha: 4 * 3600, visto: agora - 4 * 3600, estado: null}
+    {i: 4, tipo: "sabialite", host: "sabialite", nome: "", ip: "192.168.0.51", no_ar: false, visto_ha: 4 * 3600, visto: agora - 4 * 3600, estado: null},
+    {i: 5, tipo: "joaodebarro", host: "radio-joaodebarro-3", nome: "Café baixo", no_ar: true, visto_ha: 900, visto: agora - 900, estado: null}
   ]})
 });
 

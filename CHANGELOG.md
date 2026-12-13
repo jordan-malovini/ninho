@@ -2,6 +2,20 @@
 
 ## [0.2] - em desenvolvimento
 
+### Adicionado (13/12/2026): ajustes de cada módulo direto no Ninho
+- Ajustes › Configurar módulos abre a tela de Ajustes do módulo **da memória do Ninho**: as páginas de cada tipo de
+  módulo vão embutidas no firmware (`firmware/modulos/`, `embutir_modulos.py`; para trazer as novas,
+  `tools/atualizar_paginas_modulos.py`) e os ajustes de cada módulo ficam guardados no Ninho (`src/configs.cpp`).
+  Abre na hora, mesmo com o módulo longe, dormindo ou só no rádio.
+- Salvar guarda no Ninho e entrega ao módulo: pelo Wi-Fi na hora (recusa do módulo aparece na tela); pelo rádio em
+  pedaços confirmados quando ele dá notícia (`src/ajustes_radio.cpp`). Pendente no Wi-Fi é tentado de novo a cada
+  2 min; a cópia é lida de novo do módulo a cada 30 min. Faixa acima da tela: salvo, entregue (Wi-Fi ou rádio), pendente.
+- Quem fala só pelo rádio ganha lugar na lista ("radio-<tipo>-<id>") e tela de Ajustes; o Ninho pede os ajustes dele
+  pelo rádio (Ordem EnviarAjustes) para ter a cópia.
+- Rádio (ESP-NOW e LoRa) aceita mensagens maiores que 16 bytes (pedaços de ajustes).
+- Base comum 0.4.0: ajustes pelo rádio em pedaços (`ComumLogica/src/Ajustes.h`, com testes) e o lado do módulo
+  (`ComumRede/src/AjustesRadio.h`); `lerConfig()` e `aplicarConfig()` na base, usados pela página e pelo rádio.
+
 ### Adicionado (13/12/2026): relatório do período
 - Histórico › Relatório no modelo aprovado (A4, 3 páginas): resumo com destaques montados dos dados, clima
   (temperatura, chuva, vento, umidade e raios por dia), solo (umidade com as faixas, dias em cada faixa, bateria),
