@@ -114,22 +114,66 @@ bool endereco(size_t i, IPAddress& ip) {
 
 }  // namespace
 
-// Módulo que fala só pelo rádio: ganha um lugar na lista ("radio-<tipo>-<id>", sem IP),
-// para ter a tela de Ajustes no Ninho e os ajustes guardados como os outros.
+static void hostDoRadio(TipoModulo tipo, uint16_t id, char host[TAMANHO_HOST]) {
+  snprintf(host, TAMANHO_HOST, "radio-%s-%u", chaveDoTipo(tipo), static_cast<unsigned>(id));
+}
+
+// Módulo que fala pelo rádio: se ele também está no Wi-Fi, é o mesmo lugar na lista; senão ganha
+// um ("radio-<tipo>-<id>", sem IP), para ter a tela de Ajustes no Ninho e os ajustes guardados.
 int moduloDoRadio(TipoModulo tipo, uint16_t id) {
   if (tipo == TipoModulo::Outro) return -1;
   char host[TAMANHO_HOST];
-  snprintf(host, sizeof(host), "radio-%s-%u", chaveDoTipo(tipo), static_cast<unsigned>(id));
+  hostDoRadio(tipo, id, host);
   int i = -1;
   Anotado a;
   {
     Travado t;
+    const int w = lista.doRadio(tipo, id);
+    if (w >= 0) return w;
     i = lista.procurar(host);
     if (i >= 0) return i;
     a = lista.anotar(host, 0, comum::agora(), &i, tipo);
   }
   if (a == Anotado::Novo && i >= 0) salvar(static_cast<size_t>(i));
   return i;
+}
+
+int moduloDoRadioExistente(TipoModulo tipo, uint16_t id) {
+  if (tipo == TipoModulo::Outro) return -1;
+  char host[TAMANHO_HOST];
+  hostDoRadio(tipo, id, host);
+  Travado t;
+  const int w = lista.doRadio(tipo, id);
+  return w >= 0 ? w : lista.procurar(host);
+}
+
+static String nomeDoSensorDe(const ModuloRede& m, const String& estado);
+
+String nomeDoSensor(size_t i) {
+  ModuloRede m;
+  String estado;
+  {
+    Travado t;
+    const ModuloRede* p = lista.em(i);
+    if (!p) return String();
+    m = *p;
+    estado = bruto[i];
+  }
+  return nomeDoSensorDe(m, estado);
+}
+
+static String nomeDoSensorDe(const ModuloRede& m, const String& estado) {
+  if (m.nome[0]) return m.nome;
+  if (estado.length()) {
+    JsonDocument filtro, e;
+    filtro["nome"] = true;
+    if (!deserializeJson(e, estado, DeserializationOption::Filter(filtro))) {
+      const char* nome = e["nome"] | "";
+      if (nome[0] && strcmp(nome, "Ponto 1") != 0) return nome;  // "Ponto 1" é o de fábrica
+    }
+  }
+  const uint16_t numero = numeroDeRadio(m.tipo, m.host, m.radio);
+  return numero ? "Sensor " + String(numero) : String(m.host);
 }
 
 bool moduloAlvo(size_t i, IPAddress& ip, TipoModulo& tipo) {
@@ -158,6 +202,23 @@ String moduloEstadoBruto(size_t i) {
 
 namespace {
 
+// O módulo apareceu no Wi-Fi e já estava na lista só pelo rádio: o nome dado a ele vai junto.
+void herdarNome(size_t w) {
+  {
+    Travado t;
+    const ModuloRede* m = lista.em(w);
+    if (!m || m->nome[0] || soDoRadio(m->host)) return;
+    char host[TAMANHO_HOST];
+    hostDoRadio(m->tipo, numeroDeRadio(m->tipo, m->host, m->radio), host);
+    const int r = lista.procurar(host);
+    if (r < 0 || !lista.em(r)->nome[0]) return;
+    char nome[TAMANHO_NOME];
+    strlcpy(nome, lista.em(r)->nome, sizeof(nome));
+    lista.renomear(w, nome);
+  }
+  salvar(w);
+}
+
 void consultar(size_t i) {
   IPAddress ip;
   if (!endereco(i, ip)) {
@@ -168,16 +229,24 @@ void consultar(size_t i) {
   http.setConnectTimeout(1500);
   http.setTimeout(2500);
   if (!http.begin("http://" + ip.toString() + "/api/estado")) return;
+  http.addHeader("X-Ninho", "1");  // pedido automático: não segura o Wi-Fi do sensor ligado
   const int codigo = http.GET();
   const int tamanho = http.getSize();
   if (codigo == 200 && tamanho <= static_cast<int>(ESTADO_MAXIMO)) {
     String corpo = http.getString();
     if (corpo.length() && corpo.length() <= ESTADO_MAXIMO && corpo[0] == '{') {
-      Travado t;
-      bruto[i] = corpo;
-      vistoSeg[i] = segundos();
-      lista.visto(i, comum::agora());
-      falhas[i] = 0;
+      JsonDocument filtro, e;
+      filtro["radio_id"] = true;
+      const long numero = deserializeJson(e, corpo, DeserializationOption::Filter(filtro)) ? 0 : e["radio_id"] | 0L;
+      {
+        Travado t;
+        bruto[i] = corpo;
+        vistoSeg[i] = segundos();
+        lista.visto(i, comum::agora());
+        lista.definirRadio(i, numero);
+        falhas[i] = 0;
+      }
+      herdarNome(i);
     }
   } else if (falhas[i] < 255) {
     falhas[i]++;
@@ -218,12 +287,13 @@ void tarefa(void*) {
     if (temRede) {
       for (size_t n = 0; n < MAX_REDE; n++) {
         const size_t i = (proximo + n) % MAX_REDE;
-        bool usado;
+        bool noWifi;
         {
           Travado t;
-          usado = lista.em(i) != nullptr;
+          const ModuloRede* m = lista.em(i);
+          noWifi = m && !soDoRadio(m->host);  // só no rádio não tem IP: procurar o nome só gastaria tempo
         }
-        if (usado) {
+        if (noWifi) {
           consultar(i);
           proximo = i + 1;
           break;
@@ -325,6 +395,11 @@ void modulosEstado(JsonObject e) {
     o["tipo"] = chaveDoTipo(m->tipo);
     o["host"] = m->host;
     o["nome"] = m->nome;
+    if (m->tipo == TipoModulo::JoaoDeBarro) o["sensor"] = nomeDoSensorDe(*m, bruto[i]);  // o nome que o Sabiá Lite vê
+    if (soDoRadio(m->host)) {  // o mesmo que um do Wi-Fi: a página mostra um só
+      const int w = lista.doRadio(m->tipo, numeroDeRadio(m->tipo, m->host, 0));
+      if (w >= 0) o["mesmo_que"] = w;
+    }
     o["senha"] = acessoTemSenha(i);
     if (m->ip) o["ip"] = IPAddress(m->ip).toString();
     if (vistoSeg[i] && bruto[i].length()) {

@@ -4,6 +4,7 @@
 #include <unity.h>
 
 #include "ConfigBase.h"
+#include "MarcaFirmware.h"
 #include "Mensagem.h"
 #include "Texto.h"
 
@@ -126,6 +127,10 @@ static void test_nome_da_rede() {
   TEST_ASSERT_EQUAL_STRING("Ninho-Acao-UNICA", s);
   nomeDaRede(s, 8, "Ninho", "Casa");
   TEST_ASSERT_EQUAL_STRING("Ninho-C", s);
+  char g[40];  // o Wi-Fi aceita no máximo 32 letras
+  nomeDaRede(g, sizeof(g), "BemTeVi", "Estacao do cacaueiro de cima");
+  TEST_ASSERT_EQUAL_STRING("BemTeVi-Estacao-do-cacaueiro-de-", g);
+  TEST_ASSERT_EQUAL_UINT(32, strlen(g));
 }
 
 static void test_copiar_texto() {
@@ -149,6 +154,30 @@ static void test_config_base() {
   TEST_ASSERT_NOT_NULL(validarConfigBase(c));
 }
 
+static const char* const MARCA_DO_NINHO = "fw-ecossistema:ninho;";
+
+static const char* outroNaImagem(const char* imagem, size_t pedaco) {
+  static LeitorDeMarca leitor(MARCA_DO_NINHO);
+  leitor.reiniciar();
+  const size_t n = strlen(imagem);
+  for (size_t i = 0; i < n; i += pedaco)
+    leitor.alimentar(reinterpret_cast<const uint8_t*>(imagem) + i, n - i < pedaco ? n - i : pedaco);
+  return leitor.outro();
+}
+
+static void test_marca_do_firmware() {
+  // Partida em qualquer lugar entre dois pedaços
+  for (size_t pedaco = 1; pedaco <= 30; pedaco++) {
+    TEST_ASSERT_EQUAL_STRING("bemtevi", outroNaImagem("xx\x01yy fw-ecossistema:bemtevi; zz", pedaco));
+    TEST_ASSERT_EQUAL_STRING("", outroNaImagem("abc fw-ecossistema:ninho; def", pedaco));
+  }
+  TEST_ASSERT_EQUAL_STRING("", outroNaImagem("firmware antigo, sem marca nenhuma", 7));
+  TEST_ASSERT_EQUAL_STRING("nin", outroNaImagem("fw-ecossistema:nin;", 4));
+  TEST_ASSERT_EQUAL_STRING("ninho2", outroNaImagem("fw-ecossistema:ninho2;", 4));
+  TEST_ASSERT_EQUAL_STRING("", outroNaImagem("fw-ecossistema:; fw-ecossistema:NAO;", 4));
+  TEST_ASSERT_EQUAL_STRING("joaodebarro", outroNaImagem("ffw-ecossistema:joaodebarro;", 3));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_solo_ida_e_volta);
@@ -160,5 +189,6 @@ int main() {
   RUN_TEST(test_nome_da_rede);
   RUN_TEST(test_copiar_texto);
   RUN_TEST(test_config_base);
+  RUN_TEST(test_marca_do_firmware);
   return UNITY_END();
 }

@@ -35,7 +35,12 @@ void acessoRotas(WebServer& s);
 bool acessoTemSenha(size_t i);
 void acessoEsquecer(size_t i);
 // Pede ao módulo, entrando com a senha guardada se precisar (e de novo se a sessão caiu).
-Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const String& corpo = String());
+// automatico = o Ninho pedindo sozinho: vai com o cabeçalho X-Ninho, que não segura o Wi-Fi do sensor.
+Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const String& corpo = String(), bool automatico = true);
+// Entra de novo com a senha guardada (a sessão pode ter vencido sem o módulo dizer 401: ler é livre).
+bool acessoEntrarDeNovo(size_t i);
+// A senha da página do módulo mudou pelo Ninho: passa a guardar a nova (se já guardava uma).
+void acessoSenhaTrocada(size_t i, const String& senha);
 // Cabeçalho para falar com o módulo com a senha guardada (entra se precisar):
 // nome = "Cookie" ou "X-Token". false se não tem senha ou não conseguiu entrar.
 bool acessoCabecalho(size_t i, String& nome, String& valor);
@@ -46,7 +51,7 @@ extern volatile bool acessoPedirHora;
 struct ClimaRepasse {  // NAN = sem leitura
   float temperatura = NAN, umidade = NAN, pressao = NAN, chuvaHojeMm = NAN, ventoMs = NAN, rajadaMs = NAN;
 };
-void acessoClimaDoRadio(const ClimaRepasse& c);  // a última estação que falou pelo rádio (loop principal)
+void acessoClimaDoRadio(const ClimaRepasse& c, uint32_t idadeS);  // a última estação do rádio e há quanto mediu (loop)
 void acessoSoloDoRadio(const String& lista);  // os João-de-Barro do rádio, em JSON (loop principal)
 void acessoRepassarClima();
 uint32_t acessoLeituraPedida(const char* nome);  // quando o João-de-Barro `nome` deve medir (0 = sem pedido), para o rádio                       // manda o clima aos Sabiá Lite (tarefa dos módulos)

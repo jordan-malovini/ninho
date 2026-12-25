@@ -209,6 +209,8 @@ dialog .acoes-dialogo .btn{flex:1}
         </div>
       </div>
 
+      <div class="aviso erro oculto" id="avisoSensor" role="alert"></div>
+
       <section class="numeros">
         <div class="cartao numero"><span class="suave pequeno">Bateria</span><div class="valor" id="bateria">–</div></div>
         <div class="cartao numero"><span class="suave pequeno">Wi-Fi</span><div class="valor" id="desliga">–</div><p class="suave pequeno detalhe" id="wifiDetalhe"></p></div>
@@ -314,6 +316,7 @@ dialog .acoes-dialogo .btn{flex:1}
             </div>
             <p class="ajuda">Fora dos horários abaixo o Wi-Fi fica desligado e liga ao encostar o ímã ou apertar o botão. Wi-Fi ligado gasta bateria: use faixas curtas.</p>
             <div id="faixas" style="display:grid;gap:10px"></div>
+            <label class="interruptor"><span><b>Modo bancada</b><span class="ajuda">Wi-Fi sempre ligado e a placa nunca dorme. Só para testar na mesa: gasta a bateria.</span></span><input type="checkbox" id="cBancada"></label>
           </div>
         </details>
 
@@ -334,7 +337,7 @@ dialog .acoes-dialogo .btn{flex:1}
         <details class="grupo">
           <summary><span>Rede<small>Wi-Fi e rede própria</small></span></summary>
           <div class="campos">
-            <p class="ajuda">Com o Wi-Fi, a página abre no computador por <b>joaodebarro.local</b> sem trocar de rede. A rede própria do João de Barro continua ligada junto, para o celular no campo. Deixe o nome vazio para não usar.</p>
+            <p class="ajuda">Com o Wi-Fi, a página abre no computador sem trocar de rede, pelo endereço que aparece em <b>Sistema</b> (joaodebarro-número.local). A rede própria do João de Barro continua ligada junto, para o celular no campo. Deixe o nome vazio para não usar.</p>
             <div class="status-lista"><div><span class="suave">Wi-Fi</span><span id="casaStatus">–</span></div></div>
             <div class="campo"><label for="cCasaNome">Nome do Wi-Fi</label><input type="text" id="cCasaNome" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
             <div class="campo"><label for="cCasaSenha">Senha do Wi-Fi</label><input type="password" id="cCasaSenha" maxlength="64" autocomplete="new-password">
@@ -363,6 +366,27 @@ dialog .acoes-dialogo .btn{flex:1}
               <p class="ajuda">0,1 hora são 6 minutos. Precisa alcançar o Wi-Fi. No campo, a placa acorda no horário, entra no Wi-Fi por alguns segundos, envia e volta a dormir.</p></div>
             <div class="campo"><button class="chip" id="btnEnviarDrive" type="button" style="justify-content:flex-start;min-height:40px;padding:0 14px">Enviar agora</button>
               <p class="ajuda">Salve antes. Envia todas as leituras que ainda não foram.</p></div>
+          </div>
+        </details>
+
+        <details class="grupo">
+          <summary><span>Rádio LoRa<small>longo alcance, opcional</small></span></summary>
+          <div class="campos">
+            <p class="ajuda">Com o LoRa, cada leitura vai ao Ninho a quilômetros, sem Wi-Fi, e o Ninho responde com a hora certa e as leituras antes das regas. Ligue quando a placa tiver o rádio (SX1262). Os pinos sugeridos estão em docs/hardware.md. Vale depois de reiniciar.</p>
+            <label class="interruptor"><span><b>Usar o rádio LoRa</b><span class="ajuda">Desligado, nem procura o rádio.</span></span><input type="checkbox" data-lora="lora_ligado"></label>
+            <div class="duas">
+              <div class="campo"><label for="lora_sck">SCK</label><input type="number" id="lora_sck" data-lora="lora_sck" min="-1" max="30" step="1"></div>
+              <div class="campo"><label for="lora_miso">MISO</label><input type="number" id="lora_miso" data-lora="lora_miso" min="-1" max="30" step="1"></div>
+            </div>
+            <div class="duas">
+              <div class="campo"><label for="lora_mosi">MOSI</label><input type="number" id="lora_mosi" data-lora="lora_mosi" min="-1" max="30" step="1"></div>
+              <div class="campo"><label for="lora_cs">CS (NSS)</label><input type="number" id="lora_cs" data-lora="lora_cs" min="-1" max="30" step="1"></div>
+            </div>
+            <div class="duas">
+              <div class="campo"><label for="lora_dio1">DIO1</label><input type="number" id="lora_dio1" data-lora="lora_dio1" min="-1" max="30" step="1"></div>
+              <div class="campo"><label for="lora_busy">BUSY</label><input type="number" id="lora_busy" data-lora="lora_busy" min="-1" max="30" step="1"></div>
+            </div>
+            <div class="campo"><label for="lora_reset">RESET</label><input type="number" id="lora_reset" data-lora="lora_reset" min="-1" max="30" step="1"><p class="ajuda">-1 = não ligado.</p></div>
           </div>
         </details>
 
@@ -452,17 +476,17 @@ function guardarSessao(t) {
 
 // Arquivo aberto direto do computador (ou dentro da demonstração do Ninho): dados de exemplo, nada é gravado.
 const DEMO = location.protocol === "file:";
-const demoAjustes = {nome: "Café gotejo", cultura: "cafe", profundidade_cm: 20, seco_mV: 2600, molhado_mV: 1100, encharcado: 85, atencao: 45,
+const demoAjustes = {lora_ligado: false, lora_sck: 21, lora_mosi: 18, lora_miso: 22, lora_cs: 23, lora_dio1: 5, lora_busy: 4, lora_reset: 14, nome: "Café gotejo", cultura: "cafe", profundidade_cm: 20, seco_mV: 2600, molhado_mV: 1100, encharcado: 85, atencao: 45,
   critico: 30, intervalo_min: 30, tempo_ap_min: 10, fuso_min: -180, casa_nome: "Casa", ap_nome: "JoaoDeBarro-Cafe", ap_sempre: false,
   ntp: true, nuvem: true, nuvem_url: "https://script.google.com/macros/s/exemplo/exec", nuvem_min: 360,
   janelas: [{inicio_min: 420, duracao_min: 30}, {inicio_min: 1080, duracao_min: 30}]};
 function demoApi(caminho, corpo) {
   const agora = Math.floor(Date.now() / 1000);
   if (caminho.startsWith("/api/estado")) return {versao: "demonstração", agora, hora_valida: true, nome: demoAjustes.nome, cultura: "café",
-    profundidade_cm: demoAjustes.profundidade_cm, capacidade: 2880, registros: 1210, intervalo_min: demoAjustes.intervalo_min, bancada: false, desliga_em_s: 540,
-    casa: {nome: "Casa", conectada: true, ip: "192.168.0.41", endereco: "http://joaodebarro.local"}, ap_nome: demoAjustes.ap_nome,
+    profundidade_cm: demoAjustes.profundidade_cm, capacidade: 2880, registros: 1210, intervalo_min: demoAjustes.intervalo_min, bancada: !!demoAjustes.bancada, desliga_em_s: 540,
+    casa: {nome: "Casa", conectada: true, ip: "192.168.0.41", endereco: "http://joaodebarro-12345.local"}, ap_nome: demoAjustes.ap_nome, radio_id: 12345,
     nuvem: {ligada: true, ultimo: agora - 3600, pendentes: 0, resultado: "enviado", resultado_em: agora - 3600, sem_hora: 0},
-    leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", tempo: agora - 600}};
+    leitura: {umidade: 58.4, estado: "ideal", bateria: "boa", bateria_mV: 3980, tempo: agora - 600}};
   if (caminho.startsWith("/api/config") && corpo === undefined) return JSON.parse(JSON.stringify(demoAjustes));
   if (caminho.startsWith("/api/config")) { Object.assign(demoAjustes, corpo); return {ok: true}; }
   if (caminho.startsWith("/api/historico")) {
@@ -571,17 +595,22 @@ function mostrarEstado(e) {
   $("nuvemSemHora").textContent = num(n.sem_hora || 0);
   if (n.ligada && !n.erro && n.resultado_em) $("nuvemDetalhe").textContent = n.resultado;
   const l = e.leitura;
+  $("avisoSensor").classList.toggle("oculto", !(l && l.falha));
+  $("avisoSensor").textContent = l && l.falha ? "Confira o sensor. " + l.falha[0].toUpperCase() + l.falha.slice(1) + "." : "";
   if (!l) {
     $("selo").textContent = "Sem leitura";
     $("quando").textContent = "Toque em \"Ler agora\".";
     return;
   }
-  $("estado").className = "cartao estado " + l.estado;
-  $("selo").textContent = NOMES[l.estado] || l.estado;
-  $("valor").innerHTML = num(l.umidade, l.umidade < 100 ? 1 : 0) + "<span>%</span>";
-  $("barraUmidade").style.width = Math.max(0, Math.min(100, l.umidade)) + "%";
+  // Com o sensor com defeito o número não vale: mostra o aviso no lugar.
+  $("estado").className = "cartao estado " + (l.falha ? "atencao" : l.estado);
+  $("selo").textContent = l.falha ? "Sensor" : NOMES[l.estado] || l.estado;
+  $("valor").innerHTML = l.falha ? "–" : num(l.umidade, l.umidade < 100 ? 1 : 0) + "<span>%</span>";
+  $("barraUmidade").style.width = (l.falha ? 0 : Math.max(0, Math.min(100, l.umidade))) + "%";
   $("quando").textContent = "Última leitura: " + (e.hora_valida ? ha(e.agora - l.tempo) : "hora ainda não acertada");
-  $("bateria").textContent = BATERIA[l.bateria] || l.bateria;
+  // abaixo de 2,5 V não é a bateria: é o divisor que não está ligado
+  $("bateria").innerHTML = l.bateria_mV === undefined ? BATERIA[l.bateria] || l.bateria
+    : l.bateria_mV < 2500 ? "–" : (BATERIA[l.bateria] || l.bateria) + " <span>" + num(l.bateria_mV / 1000, 2) + " V</span>";
 }
 
 /* Gráfico: Dia, Semana ou Mês, com ‹ › para andar entre os períodos.
@@ -632,7 +661,7 @@ async function desenharGrafico() {
   try { pontos = await pontosDo(per.t0, per.t1, per.agora); } catch (e) {}
   if (periodoAtual().t0 !== per.t0) return;  // a pessoa já mudou de período
 
-  const L = app.estado ? app.estado.limites : {encharcado: 85, atencao: 45, critico: 30};
+  const L = (app.estado && app.estado.limites) || {encharcado: 85, atencao: 45, critico: 30};
   const largo = Math.max(320, Math.round($("grafico").clientWidth || 520));
   const W = largo, H = largo >= 700 ? 300 : 210, E = 34, D = 8, T = 8, B = 24;
   const largura = W - E - D, altura = H - T - B;
@@ -793,7 +822,7 @@ $("btnLer").onclick = async () => {
    --------------------------------------------------------------------- */
 const PADRAO = {
   nome: "Ponto 1", cultura: "Café", profundidade_cm: 20, encharcado: 85, atencao: 45, critico: 30,
-  intervalo_min: 30, tempo_ap_min: 5, fuso_min: -180, ntp: true, ap_sempre: true, nuvem: false, nuvem_min: 360,
+  intervalo_min: 30, tempo_ap_min: 5, fuso_min: -180, ntp: true, ap_sempre: true, nuvem: false, nuvem_min: 360, bancada: false,
   janelas: [{inicio_min: 420, duracao_min: 30}, {inicio_min: 1020, duracao_min: 30}, {inicio_min: 0, duracao_min: 0}]
 };
 
@@ -825,8 +854,8 @@ function desenharFaixas(janelas) {
     return `<div class="faixa${ligada ? "" : " desligada"}" data-faixa="${i}">
       <label class="interruptor"><span>Wi-Fi ligado no horário ${i + 1}</span><input type="checkbox" data-ligada ${ligada ? "checked" : ""}></label>
       <div class="duas">
-        <div class="campo"><label>Das</label><input type="time" data-de value="${hhmm(j.inicio_min)}"></div>
-        <div class="campo"><label>Às</label><input type="time" data-ate value="${hhmm(fim)}"></div>
+        <div class="campo"><label for="de${i}">Das</label><input type="time" id="de${i}" data-de value="${hhmm(j.inicio_min)}"></div>
+        <div class="campo"><label for="ate${i}">Às</label><input type="time" id="ate${i}" data-ate value="${hhmm(fim)}"></div>
       </div></div>`;
   }).join("");
 }
@@ -834,12 +863,14 @@ function desenharFaixas(janelas) {
 function preencherAjustes(c, sujo) {
   if (!sujo) app.config = c;
   $("cNome").value = c.nome; $("cCultura").value = c.cultura; $("cProf").value = c.profundidade_cm;
+  document.querySelectorAll("[data-lora]").forEach(el => { const v = c[el.dataset.lora]; if (el.type === "checkbox") el.checked = !!v; else el.value = v == null ? -1 : v; });
   $("cSeco").value = c.seco_mV; $("cMolhado").value = c.molhado_mV;
   $("cCritico").value = c.critico; $("cAtencao").value = c.atencao; $("cEncharcado").value = c.encharcado;
   $("cIntervalo").value = c.intervalo_min; $("cTempoAp").value = c.tempo_ap_min;
   $("cNtp").checked = !!c.ntp; $("cFuso").value = String(c.fuso_min);
   $("cCasaNome").value = c.casa_nome || ""; $("cCasaSenha").value = "";
   $("cApSempre").checked = !!c.ap_sempre;
+  $("cBancada").checked = !!c.bancada;
   $("cNuvem").checked = !!c.nuvem; $("cNuvemUrl").value = c.nuvem_url || "";
   $("cNuvemHoras").value = Math.round((c.nuvem_min || 360) / 6) / 10;
   $("cSenhaAjustes").value = ""; $("cSenhaWifi").value = "";
@@ -903,10 +934,12 @@ function lerFormulario() {
     nome: $("cNome").value, cultura: $("cCultura").value, profundidade_cm: n("cProf"),
     seco_mV: n("cSeco"), molhado_mV: n("cMolhado"),
     critico: n("cCritico"), atencao: n("cAtencao"), encharcado: n("cEncharcado"),
-    intervalo_min: n("cIntervalo"), tempo_ap_min: n("cTempoAp"), janelas,
+    intervalo_min: n("cIntervalo"), tempo_ap_min: n("cTempoAp"), janelas, bancada: $("cBancada").checked,
     fuso_min: n("cFuso"), ntp: $("cNtp").checked,
     casa_nome: $("cCasaNome").value.trim(), ap_sempre: $("cApSempre").checked,
-    nuvem: $("cNuvem").checked, nuvem_url: $("cNuvemUrl").value.trim(), nuvem_min: Math.round(n("cNuvemHoras") * 60)
+    nuvem: $("cNuvem").checked, nuvem_url: $("cNuvemUrl").value.trim(), nuvem_min: Math.round(n("cNuvemHoras") * 60),
+    // rádio LoRa (pinos; vale ao reiniciar)
+    ...Object.fromEntries([...document.querySelectorAll("[data-lora]")].map(el => [el.dataset.lora, el.type === "checkbox" ? el.checked : Number(el.value)]))
   };
 }
 

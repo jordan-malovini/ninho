@@ -47,6 +47,28 @@ const char* chaveTipo(TipoModulo t) {
 }
 bool ehSabia(TipoModulo t) { return t == TipoModulo::Sabia || t == TipoModulo::SabiaLite; }
 
+// Tira as senhas da cópia depois de entregue (o módulo também não as devolve) e diz se a
+// senha da página dele mudou: o Ninho passa a entrar com a nova.
+String tirarSenhas(TipoModulo tipo, String& doc) {
+  JsonDocument d;
+  if (deserializeJson(d, doc)) return String();
+  String nova;
+  if (ehSabia(tipo)) {
+    nova = d["seguranca"]["novaSenha"] | "";
+    d["seguranca"].remove("novaSenha");
+    d["rede"].remove("wifiSenha");
+    d["rede"].remove("apSenha");
+  } else {
+    nova = d["senha_ajustes"] | "";
+    d.remove("senha_ajustes");
+    d.remove("senha_wifi");
+    d.remove("casa_senha");
+  }
+  doc = String();
+  serializeJson(d, doc);
+  return nova.length() >= 4 ? nova : String();
+}
+
 // ---------------------------------------------------------------- guardar na placa
 
 void chave(char* k, char letra, size_t i) { snprintf(k, 8, "%c%u", letra, static_cast<unsigned>(i)); }
@@ -61,7 +83,8 @@ void gravar(size_t i) {
     c = copias[i];
   }
   chave(k, 'c', i);
-  if (c.doc.length()) p.putBytes(k, c.doc.c_str(), c.doc.length());
+  bool gravou = true;
+  if (c.doc.length()) gravou = p.putBytes(k, c.doc.c_str(), c.doc.length()) == c.doc.length();
   else p.remove(k);
   chave(k, 'h', i);
   p.putString(k, c.host);
@@ -74,6 +97,10 @@ void gravar(size_t i) {
   chave(k, 'e', i);
   p.putULong(k, c.entregue);
   p.end();
+  if (!gravou) {  // a memória de ajustes da placa encheu: a cópia vale só até desligar
+    Travado t;
+    strlcpy(copias[i].erro, "o Ninho ficou sem espaco para guardar", sizeof(copias[i].erro));
+  }
 }
 
 void carregar() {
@@ -123,7 +150,9 @@ bool lerDoModulo(size_t i) {
   ModuloRede m;
   uint32_t vistoHa;
   if (!moduloCopia(i, m, vistoHa) || !acessoTemSenha(i)) return false;
-  const Resposta r = acessoPedir(i, "GET", "/api/config");
+  Resposta r = acessoPedir(i, "GET", "/api/config");
+  // Ler é livre: com a sessão vencida o Sabiá responde, mas esconde campos (nome do Wi-Fi, local...).
+  if (r.codigo == 200 && r.corpo.indexOf("Oculto\":true") >= 0 && acessoEntrarDeNovo(i)) r = acessoPedir(i, "GET", "/api/config");
   if (r.codigo != 200 || !r.corpo.length() || r.corpo[0] != '{' || r.corpo.length() > CONFIG_MAXIMA) return false;
   {
     Travado t;
@@ -144,22 +173,27 @@ int entregarPeloWifi(size_t i) {
   ModuloRede m;
   uint32_t vistoHa;
   if (!moduloCopia(i, m, vistoHa)) return -1;
-  String doc;
+  String doc, senhaNova;
+  uint32_t versao;
   {
     Travado t;
     if (!copias[i].pendente) return 200;
     doc = copias[i].doc;
+    versao = copias[i].versao;
     copias[i].ultimaTentativaMs = millis();
   }
   const Resposta r = acessoPedir(i, ehSabia(m.tipo) ? "PUT" : "POST", "/api/config", doc);
   {
     Travado t;
     Copia& c = copias[i];
-    if (r.codigo == 200) {
+    if (c.versao != versao) {
+      // salvaram de novo no meio do envio: a versão nova vai na próxima volta
+    } else if (r.codigo == 200) {
       c.pendente = false;
       c.entregue = comum::agora();
       strlcpy(c.via, "wifi", sizeof(c.via));
       c.erro[0] = 0;
+      senhaNova = tirarSenhas(m.tipo, c.doc);
     } else if (r.codigo >= 400 && r.codigo < 500 && r.codigo != 401) {
       // O módulo recusou (valor fora da faixa...): fica o motivo, e a cópia volta a ser a dele
       JsonDocument e;
@@ -171,6 +205,7 @@ int entregarPeloWifi(size_t i) {
       snprintf(c.erro, sizeof(c.erro), r.codigo <= 0 ? "modulo fora do ar" : "o modulo respondeu %d", r.codigo);
     }
   }
+  if (senhaNova.length()) acessoSenhaTrocada(i, senhaNova);
   gravar(i);
   if (r.codigo >= 400 && r.codigo < 500 && r.codigo != 401) lerDoModulo(i);
   return r.codigo;
@@ -409,7 +444,10 @@ bool configConhecida(size_t i) {
 }
 
 void configRadioEntregue(size_t i, uint32_t versao) {
-  if (i >= MAX_REDE) return;
+  ModuloRede m;
+  uint32_t vistoHa;
+  if (i >= MAX_REDE || !moduloCopia(i, m, vistoHa)) return;
+  String senhaNova;
   {
     Travado t;
     Copia& c = copias[i];
@@ -418,7 +456,9 @@ void configRadioEntregue(size_t i, uint32_t versao) {
     c.entregue = comum::agora();
     strlcpy(c.via, "radio", sizeof(c.via));
     c.erro[0] = 0;
+    senhaNova = tirarSenhas(m.tipo, c.doc);
   }
+  if (senhaNova.length()) acessoSenhaTrocada(i, senhaNova);
   gravar(i);
 }
 

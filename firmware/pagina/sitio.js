@@ -47,20 +47,23 @@
 
   // ---- Ajuda
   const limites = () => (app.estado && app.estado.solo_limites) || {encharcado: 85, atencao: 45, critico: 30};
-  // Os João-de-Barro, pela lista de módulos do Ninho (a chave é o host, que não muda), com a leitura do Solo
+  // Os João-de-Barro, pela lista de módulos do Ninho (a chave é o host; quem veio do rádio e entrou no
+  // Wi-Fi responde também pelo nome antigo), com a leitura mais nova de cada um
   const todos = () => (app.estado && app.estado.todos) || [];
   const sensores = () => todos().filter(m => m.tipo === "joaodebarro").map(m => {
-    const l = ((app.estado && app.estado.solo) || []).find(x => String(x.id) === String(m.chave)) || {};
-    return {id: m.host, nome: m.nome, umidade: l.umidade, bateria: l.bateria, tempo: l.tempo, modulo: m};
+    const l = m.leitura || {};
+    return {id: m.host, hosts: m.hosts, nome: m.nome, umidade: l.umidade, falha: l.falha, bateria: l.bateria, tempo: l.tempo, modulo: m};
   });
-  const sensor = id => sensores().find(x => String(x.id) === String(id));
+  const sensor = id => sensores().find(x => x.hosts.includes(String(id)));
+  const temSensor = (t, x) => (t.sensores || []).some(id => x.hosts.includes(String(id)));
+  const posicao = k => k.modulo ? noMapa(s.dados.modulos, k.modulo) : s.dados.modulos[k.chave];
   function estadoDe(u) {
     if (u == null) return "sem";
     const L = limites();
     return u >= L.encharcado ? "encharcado" : u >= L.atencao ? "ideal" : u >= L.critico ? "atencao" : "critico";
   }
   function soloDoTalhao(t) {
-    const us = (t.sensores || []).map(sensor).filter(x => x && x.umidade != null).map(x => x.umidade);
+    const us = sensores().filter(x => temSensor(t, x) && x.umidade != null).map(x => x.umidade);
     const media = us.length ? us.reduce((a, b) => a + b, 0) / us.length : null;
     return {media, estado: estadoDe(media), n: us.length};
   }
@@ -140,7 +143,7 @@
     const solo = soloDoTalhao(t), area = hectares(t.pontos);
     const linhas = (t.sensores || []).map(id => {
       const x = sensor(id);
-      return x ? `<div class="sitio-linha"><i style="background:${CORES[estadoDe(x.umidade)]}"></i>${texto(x.nome)}<b>${x.umidade == null ? "–" : num(x.umidade, 1) + "%"}</b></div>`
+      return x ? `<div class="sitio-linha"><i style="background:${CORES[estadoDe(x.umidade)]}"></i>${texto(x.nome)}<b>${x.falha ? "defeito" : x.umidade == null ? "–" : num(x.umidade, 1) + "%"}</b></div>`
                : `<div class="sitio-linha suave"><i></i>Sensor ${texto(id)} (sumiu da lista)</div>`;
     }).join("");
     return `<b>${texto(t.nome)}</b><div class="suave pequeno">${area ? num(area, area < 10 ? 2 : 1) + " ha" : ""}${solo.n ? " · média " + num(solo.media, 1) + "% · " + NOMES[solo.estado] : " · sem sensor de solo"}</div>${linhas}`;
@@ -148,8 +151,8 @@
   function htmlMarcador(k) {
     if (k.sensor) {
       const x = k.sensor, est = estadoDe(x.umidade);
-      const talhoes = s.dados.talhoes.filter(t => (t.sensores || []).map(String).includes(String(x.id))).map(t => t.nome);
-      return `<b>${texto(x.nome)}</b><div class="suave pequeno">João-de-Barro · ${NOMES[est]}</div>
+      const talhoes = s.dados.talhoes.filter(t => temSensor(t, x)).map(t => t.nome);
+      return `<b>${texto(x.nome)}</b><div class="suave pequeno">João-de-Barro · ${x.falha ? "sensor com defeito" : NOMES[est]}</div>
         <div class="sitio-linha">Umidade<b>${x.umidade == null ? "–" : num(x.umidade, 1) + "%"}</b></div>
         ${x.bateria ? `<div class="sitio-linha">Bateria<b>${texto({boa: "Boa", media: "Média", fraca: "Fraca"}[x.bateria] || x.bateria)}</b></div>` : ""}
         <div class="sitio-linha">Leitura<b>${x.tempo ? ha(app.estado.agora - x.tempo) : "–"}</b></div>
@@ -190,7 +193,7 @@
     const ks = marcadores();
     let fora = [];
     for (const k of ks) {
-      const p = s.dados.modulos[k.chave];
+      const p = posicao(k);
       if (!p) { fora.push(k); continue; }
       const mk = L.marker(p, {draggable: s.editando, icon: L.divIcon({className: "sitio-modulo",
         html: `<span style="background:${corMarcador(k)}">${LETRA[k.tipo] || "?"}</span>`, iconSize: [28, 28], iconAnchor: [14, 14]})});
@@ -228,7 +231,7 @@
     if (!pts || pts.length < 3) return toast("Marque pelo menos 3 cantos.");
     const t = {id: novoId(), nome: "Talhão " + (s.dados.talhoes.length + 1), pontos: pts, sensores: []};
     // Já liga os sensores que estiverem dentro do desenho
-    for (const x of sensores()) { const p = s.dados.modulos[x.id]; if (p && dentro(p, pts)) t.sensores.push(String(x.id)); }
+    for (const x of sensores()) { const p = noMapa(s.dados.modulos, x.modulo); if (p && dentro(p, pts)) t.sensores.push(String(x.id)); }
     s.dados.talhoes.push(t); s.desenhando = null; s.escolhido = t.id; desenhar();
     setTimeout(() => { const n = $("sitioNome"); if (n) { n.focus(); n.select(); } }, 50);
   }
@@ -245,7 +248,7 @@
     const p = $("sitioPainel");
     p.classList.toggle("oculto", !s.editando);
     if (!s.editando) return;
-    if (fora === undefined) fora = marcadores().filter(k => !s.dados.modulos[k.chave]);
+    if (fora === undefined) fora = marcadores().filter(k => !posicao(k));
     const t = s.dados.talhoes.find(x => x.id === s.escolhido);
     let h = "";
     if (s.desenhando) {
@@ -259,7 +262,7 @@
         <div class="campo"><label for="sitioNome">Nome</label><input type="text" id="sitioNome" maxlength="40" value="${texto(t.nome)}"></div>
         <p class="suave pequeno">${num(hectares(t.pontos), 2)} ha · ${t.pontos.length} cantos. Arraste os cantos brancos; clique com o botão direito num canto para tirá-lo.</p>
         <p class="rotulo">Sensores de solo neste talhão</p>
-        ${lista.length ? lista.map(x => `<label class="sitio-marcar"><input type="checkbox" data-sensor="${texto(x.id)}" ${(t.sensores || []).map(String).includes(String(x.id)) ? "checked" : ""}> ${texto(x.nome)}</label>`).join("")
+        ${lista.length ? lista.map(x => `<label class="sitio-marcar"><input type="checkbox" data-sensor="${texto(x.id)}" ${temSensor(t, x) ? "checked" : ""}> ${texto(x.nome)}</label>`).join("")
           : `<p class="suave pequeno">Nenhum João-de-Barro ainda.</p>`}
         <p class="ajuda">Um sensor pode ficar em vários talhões, e um talhão pode ter vários sensores.</p>
         <div class="sitio-botoes"><button type="button" class="btn perigo" data-sitio="apagar">Apagar o talhão</button>
@@ -276,8 +279,8 @@
   $("sitioPainel").addEventListener("change", ev => {
     const c = ev.target.closest("[data-sensor]"), t = s.dados.talhoes.find(x => x.id === s.escolhido);
     if (!c || !t) return;
-    const id = c.dataset.sensor;
-    t.sensores = (t.sensores || []).map(String).filter(x => x !== id);
+    const id = c.dataset.sensor, x = sensor(id), dele = x ? x.hosts : [id];
+    t.sensores = (t.sensores || []).map(String).filter(h => !dele.includes(h));
     if (c.checked) t.sensores.push(id);
     desenhar();
   });
@@ -336,5 +339,8 @@
   g.abrir = () => { if (abrirAntes) abrirAntes(); abrir(); };
   g.estado = e => { estadoAntes.call(g, e); if (s.mapa && app.pagina === "solo" && !s.editando) desenhar(); };
   // Os talhões de cada sensor (para o relatório e outras guias)
-  window.talhoesDoSensor = id => ((s.dados && s.dados.talhoes) || []).filter(t => (t.sensores || []).map(String).includes(String(id))).map(t => t.nome);
+  window.talhoesDoSensor = id => {
+    const x = sensor(id), hosts = x ? x.hosts : [String(id)];
+    return ((s.dados && s.dados.talhoes) || []).filter(t => temSensor(t, {hosts})).map(t => t.nome);
+  };
 })();

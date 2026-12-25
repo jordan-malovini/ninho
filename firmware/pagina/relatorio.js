@@ -52,16 +52,12 @@ const relatorio = (() => {
 
   const todos = () => (app.estado && app.estado.todos) || [];
   function tipoDoHost(host) {
-    const m = todos().find(x => x.host === host);
-    if (m) return m.tipo;
-    const r = /^radio-(\w+)-/.exec(host);
-    return r ? TIPO_DO_RADIO[r[1]] : (Object.keys(TIPOS_MODULO).find(t => host.replace(/[-\d].*$/, "") === t) || "outro");
+    const m = moduloDoHost(host) || doHostAntigo(host);
+    return m ? m.tipo : Object.keys(TIPOS_MODULO).find(t => host.replace(/[-\d].*$/, "") === t) || "outro";
   }
   function nomeDoHost(host) {
-    const m = todos().find(x => x.host === host);
-    if (m) return m.nome;
-    const r = /^radio-(\w+)-(\d+)$/.exec(host);
-    return r ? ({solo: "Sensor", clima: "Estação", rega: "Sabiá Lite"}[r[1]] || "Módulo") + " " + r[2] + " (rádio)" : host;
+    const m = moduloDoHost(host) || doHostAntigo(host);
+    return m ? m.nome : host;
   }
   const valor = (d, host, serie, k) => { const v = d.modulos[host] && d.modulos[host][serie]; return v ? Number(v[k]) : null; };
 
@@ -225,7 +221,7 @@ const relatorio = (() => {
     const controladores = Object.keys(rg);
     if (!controladores.length) p2 += semDado("Nenhuma rega registrada pelo Ninho no período.");
     for (const host of controladores) {
-      const h = rg[host], cfg = setoresDoSabia[(todos().find(m => m.host === host) || {}).i] || [];
+      const h = rg[host], cfg = setoresDoSabia[(moduloDoHost(host) || {}).i] || [];
       const nomeSetor = k => (cfg[k - 1] && cfg[k - 1].nome) || "Setor " + k;
       const tipoSetor = k => ({aspersao: "Aspersão", gotejo: "Gotejo"})[cfg[k - 1] && cfg[k - 1].tipo] || "";
       const setores = Object.keys(h.setores).map(Number).sort((a, b) => a - b);
@@ -245,9 +241,9 @@ const relatorio = (() => {
       `</table>${ocorrencias.length > 30 ? `<p class="nota">Mostrando as 30 mais recentes de ${ocorrencias.length}.</p>` : ""}` : semDado("Nenhuma ocorrência no período."));
     const ms = todos();
     p3 += `<h2>Módulos</h2>` + (ms.length ? `<table><tr><th>Módulo</th><th>Tipo</th><th class="n">Dias com registro</th><th>Última notícia</th><th>Firmware</th></tr>` + ms.map(m => {
-      const comDado = dados.dias.filter(d => d.modulos[m.host]).length;
+      const comDado = dados.dias.filter(d => m.hosts.some(h => d.modulos[h])).length;
       return `<tr><td><b>${esc(m.nome)}</b></td><td>${(TIPOS_MODULO[m.tipo] || {nome: m.tipo}).nome}</td><td class="n${comDado < dados.dias.length ? " at" : ""}">${comDado} de ${dados.dias.length}</td>
-        <td>${m.no_ar ? "no ar" : m.visto ? ha(Math.floor(Date.now() / 1000) - m.visto) : "–"}</td><td>${esc((m.e && m.e.versao) || "–")}</td></tr>`;
+        <td>${m.no_ar ? "no ar" : m.visto_ha != null ? ha(m.visto_ha) : "–"}</td><td>${esc((m.e && m.e.versao) || "–")}</td></tr>`;
     }).join("") + `</table>` : semDado("Nenhum módulo."));
     p3 += `<h2>Anotações</h2>` + `<div class="anot"></div>`.repeat(6);
 

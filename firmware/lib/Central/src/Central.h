@@ -22,6 +22,7 @@ struct Modulo {
   uint32_t medidoEm = 0;     // hora da medição (chegada - idade)
   uint32_t recebidas = 0;
   bool usado = false;
+  bool temClima = false, temVento = false;  // a estação manda duas mensagens: qual já chegou
   comum::DadosSolo solo{};
   comum::DadosClima clima{};
   comum::DadosVento vento{};
