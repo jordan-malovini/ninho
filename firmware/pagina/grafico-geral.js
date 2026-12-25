@@ -3,7 +3,7 @@
    Um quadro por unidade (%, °C, mm...), as linhas de cada série com uma cor, e ao passar
    o dedo aparece o valor de todas no mesmo instante.
    Serve na página do Ninho (dados do /api/historico) e no painel do Drive
-   (tools/painel-drive, dados das planilhas): quem usa passa buscar() e series().
+   (comum/drive/Painel.gs, dados das planilhas): quem usa passa buscar() e series().
      criarGraficoGeral(raiz, {
        series: () => [{chave: "bemtevi.temperatura", modulo: "Estação", rotulo: "Temperatura", unidade: "°C"}],
        buscar: async (chave, t0, t1) => [[tempo, valor], ...],

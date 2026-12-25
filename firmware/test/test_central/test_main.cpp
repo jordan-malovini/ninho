@@ -37,6 +37,7 @@ static void test_clima_e_vento_na_mesma_linha() {
   TEST_ASSERT_EQUAL(Recebida::Nova, c.receber(m, sizeof(m), 1001));
   TEST_ASSERT_EQUAL_UINT32(1, c.quantos());
   const Modulo* x = c.procurar(2, TipoMensagem::Vento);
+  TEST_ASSERT_TRUE(x->temClima && x->temVento);
   TEST_ASSERT_EQUAL_INT16(254, x->clima.temperatura_x10);
   TEST_ASSERT_EQUAL_UINT16(70, x->vento.rajada_x10);
 }

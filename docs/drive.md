@@ -1,8 +1,6 @@
 # Registro do Ninho no Google Drive
 
-O Ninho junta o registro de todos os módulos e pode mandar para uma planilha no Google Drive. Quem recebe é um pequeno programa (Google Apps Script) na sua conta do Google, de graça: [`tools/drive/Codigo.gs`](../tools/drive/Codigo.gs).
-
-Cada módulo continua mandando o registro completo dele para a pasta dele (`JOAO DE BARRO`, `BEM-TE-VI`, `SABIA`, `SABIA-LITE`). O do Ninho é um resumo de todos, e serve também para **conferir**: o script do Ninho lê as planilhas dos módulos e mostra, dia a dia, se cada um mandou.
+O Ninho junta o registro de todos os módulos e manda para o **mesmo script do sítio** que os módulos usam (um só, para todos): [`comum/drive/Sitio.gs`](../comum/drive/Sitio.gs). Ele grava o resumo do Ninho na pasta `SITIO/NINHO` e serve também para **conferir**, dia a dia, se cada módulo mandou o dele.
 
 ## Como funciona
 
@@ -12,17 +10,9 @@ Cada módulo continua mandando o registro completo dele para a pasta dele (`JOAO
 - O Ninho só considera o dia enviado quando o script responde que gravou. Até lá, tenta de novo por até 60 dias.
 - Reenviar o mesmo dia não duplica.
 
-## Instalar o script (uma vez)
+## Instalar o script
 
-Use **a mesma conta do Google** dos módulos, para a conferência conseguir ler as pastas deles.
-
-1. Entre em [script.google.com](https://script.google.com) e clique em **Novo projeto**. Dê o nome `NINHO`.
-2. Apague o que estiver no editor e cole o conteúdo de `tools/drive/Codigo.gs`.
-3. **Implantar → Nova implantação**, tipo **App da Web**.
-4. "Executar como": **Eu**. "Quem pode acessar": **Qualquer pessoa**. Sem isso o Ninho recebe erro 401.
-5. **Implantar**, autorize o Drive e as planilhas e copie o **URL do app da Web** (termina em `/exec`).
-
-Abrindo o endereço no navegador deve aparecer `{"ok":true,"servico":"NINHO"}`.
+Só uma vez para o sítio todo: siga [comum/drive/README.md](../comum/drive/README.md). Se você já instalou para outro módulo, é o mesmo endereço.
 
 ## Ligar no Ninho
 
@@ -36,4 +26,4 @@ A mesma tabela fica na aba "Conferência" da planilha do mês. Também dá para 
 
 ## Painel na web
 
-Para ver os gráficos de todos os módulos longe de casa, instale também o painel do Drive: [`tools/painel-drive`](../tools/painel-drive/README.md). Ele usa o mesmo gráfico da guia Gráficos do Ninho e fica em "Somente eu".
+Para ver os gráficos de todos os módulos longe de casa, instale também o painel do sítio: passo 2 de [comum/drive/README.md](../comum/drive/README.md) (`Painel.gs` e `Painel.html`). Ele usa o mesmo gráfico da guia Gráficos do Ninho e fica em "Somente eu".

@@ -27,6 +27,12 @@ const char* chaveDoTipo(TipoModulo t);  // "sabia", "sabialite", "bemtevi", "joa
 TipoModulo tipoDaChave(const char* chave);
 // O que cada tipo manda pelo rádio.
 TipoModulo tipoDoRadio(comum::TipoMensagem t);
+// "radio-<tipo>-<id>": o lugar na lista de quem só falou pelo rádio.
+bool soDoRadio(const char* host);
+// O número de rádio de um módulo da lista: o que ele publica no /api/estado ("radio_id"),
+// o do nome ("joaodebarro-12345", "radio-joaodebarro-12345") ou 1 no Bem-te-vi e no
+// Sabiá Lite (no rádio só há um de cada). 0 = não dá para saber.
+uint16_t numeroDeRadio(TipoModulo tipo, const char* host, long publicado);
 
 struct ModuloRede {
   bool usado = false;
@@ -35,6 +41,7 @@ struct ModuloRede {
   char nome[TAMANHO_NOME] = "";  // dado pelo usuário; vazio = usar o host
   uint32_t ip = 0;               // IPv4, byte menos significativo primeiro (como o IPAddress do ESP)
   uint32_t visto = 0;            // última resposta (segundos desde 1970)
+  uint16_t radio = 0;            // o número de rádio que ele publicou (não é gravado na placa)
 };
 
 enum class Anotado : uint8_t { Novo, Atualizado, Ignorado, TipoCheio, ListaCheia };
@@ -50,6 +57,9 @@ class ListaRede {
   bool restaurar(size_t i, TipoModulo tipo, const char* host, const char* nome);
   void visto(size_t i, uint32_t agora);
   bool renomear(size_t i, const char* nome);
+  void definirRadio(size_t i, long publicado);
+  // O módulo do Wi-Fi que é o mesmo que fala pelo rádio com este número; -1 = nenhum.
+  int doRadio(TipoModulo tipo, uint16_t id) const;
   bool esquecer(size_t i);
   int procurar(const char* host) const;
   size_t quantos() const;
