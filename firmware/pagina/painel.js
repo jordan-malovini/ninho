@@ -15,11 +15,13 @@
       definir("resumoSoloDetalhe", solo.length ? solo.length + (solo.length > 1 ? " sensores" : " sensor") : "nenhum sensor");
       const c = e.clima;
       definir("resumoClima", c && c.temperatura != null ? num(c.temperatura, 1) + " <span>°C</span>" : "–", true);
-      definir("resumoClimaDetalhe", c ? (c.chuva_hoje_mm != null ? num(c.chuva_hoje_mm, 1) + " mm hoje" : "") : "sem estação");
-      const regas = e.regas && e.regas.length ? e.regas : e.rega ? [e.rega] : [];
-      const regando = regas.map(r => r.setores.find(s => s.ligado)).filter(Boolean);
-      definir("resumoRega", !regas.length ? "–" : regando.length ? "Setor " + regando.map(s => s.n).join(", ") : "Parada");
-      definir("resumoRegaDetalhe", !regas.length ? "sem controlador" : regas[0].proxima ? "próxima: " + regas[0].proxima : "");
+      const velho = c && c.tempo > HORA_MINIMA && e.agora - c.tempo > 900;
+      definir("resumoClimaDetalhe", !c ? "sem estação" : velho ? ha(e.agora - c.tempo) : c.chuva_hoje_mm != null ? num(c.chuva_hoje_mm, 1) + " mm hoje" : "");
+      const regas = (e.regas || []).concat(e.regaRadio ? [e.regaRadio] : []);
+      const atuais = regas.filter(r => r.modulo ? r.modulo.wifi : r.recente);  // com notícia agora
+      const regando = atuais.map(r => r.setores.find(s => s.ligado)).filter(Boolean);
+      definir("resumoRega", !atuais.length ? "–" : regando.length ? "Setor " + regando.map(s => s.n).join(", ") : "Parada");
+      definir("resumoRegaDetalhe", !regas.length ? "sem controlador" : !atuais.length ? "sem notícia" : atuais[0].proxima ? "próxima: " + atuais[0].proxima : "");
       const ms = e.todos || [];
       definir("resumoModulos", ms.filter(m => m.no_ar).length + " <span>de " + ms.length + " no ar</span>", true);
       definir("resumoModulosDetalhe", avisos.length ? avisos.length + (avisos.length > 1 ? " avisos" : " aviso") : "tudo certo");
@@ -29,12 +31,12 @@
         const t = TIPOS_MODULO[m.tipo] || {nome: "Módulo"};
         const tem = (e.avisos || []).some(a => a.chave === m.chave && a.nivel === "erro");
         return `<div class="cartao modulo${m.no_ar ? "" : " fora"}${tem ? " com-erro" : ""}">
-          <div class="linha"><span class="suave pequeno">${t.nome} · ${m.via === "radio" ? "rádio" : "Wi-Fi"}</span>
+          <div class="linha"><span class="suave pequeno">${t.nome} · ${m.wifi || (m.radio == null && m.via !== "radio") ? "Wi-Fi" : "rádio"}</span>
             <span class="selo${m.no_ar ? " no-ar" : ""}">${m.no_ar ? "no ar" : "fora do ar"}</span></div>
           <h3>${texto(m.nome)}</h3>
           <p>${texto(resumoModulo(m, e))}</p>
           <p class="suave pequeno">${m.visto_ha == null ? "ainda não respondeu" : m.visto_ha < 90 ? "respondeu agora" : "respondeu " + ha(m.visto_ha)}${m.ip ? " · " + texto(m.ip) : ""}</p>
-          ${m.ip ? `<a class="pequeno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele ›</a>` : ""}
+          ${m.ip && (m.wifi || m.radio == null) ? `<a class="pequeno" href="http://${texto(m.ip)}/" target="_blank" rel="noopener">Abrir a página dele ›</a>` : ""}
         </div>`;
       }).join("") : `<div class="cartao"><p class="suave">Nenhum módulo ainda. Ligue os módulos no mesmo Wi-Fi que o Ninho: eles aparecem aqui sozinhos em alguns minutos. Também dá para procurar ou adicionar pelo endereço em Ajustes › Módulos.</p></div>`;
     }
@@ -49,16 +51,16 @@
 
   function cor(m) {
     if (!m.no_ar) return "fora";
-    const x = m.e || {};
-    if (m.tipo === "joaodebarro") return (x.leitura && x.leitura.estado) || "ideal";
-    if ((m.tipo === "sabia" || m.tipo === "sabialite") && x.atual) return "regando";
+    const l = m.leitura;
+    if (m.tipo === "joaodebarro") return l && l.falha ? "critico" : (l && l.estado) || "ideal";
+    if ((m.tipo === "sabia" || m.tipo === "sabialite") && regandoAgora(m)) return "regando";
     return "ideal";
   }
   function valor(m) {
-    const x = m.e || {};
-    if (m.tipo === "joaodebarro" && x.leitura && x.leitura.umidade != null) return num(x.leitura.umidade) + "%";
-    if (m.tipo === "bemtevi" && x.clima && x.clima.temperatura != null) return num(x.clima.temperatura, 1) + "°";
-    if ((m.tipo === "sabia" || m.tipo === "sabialite") && x.atual) return "setor " + x.atual.setor;
+    const l = m.leitura;
+    if (m.tipo === "joaodebarro" && l) return l.falha ? "defeito" : l.umidade != null ? num(l.umidade) + "%" : "";
+    if (m.tipo === "bemtevi" && m.clima && m.clima.temperatura != null) return num(m.clima.temperatura, 1) + "°";
+    if ((m.tipo === "sabia" || m.tipo === "sabialite") && regandoAgora(m)) return "setor " + regandoAgora(m);
     return "";
   }
 
@@ -67,7 +69,7 @@
     const fora = [];
     let k = 0;
     const html = ms.map(m => {
-      let p = mapa.pontos[m.host];
+      let p = noMapa(mapa.pontos, m);
       if (!p) { if (!mapa.editando) return ""; fora.push(m.nome); p = [4 + (k % 4) * 6, 6 + Math.floor(k / 4) * 8]; k++; }
       return `<div class="ponto-mapa ${cor(m)}${mapa.editando ? " arrastavel" : ""}" data-host="${texto(m.host)}" style="left:${p[0]}%;top:${p[1]}%">
         <i></i><span><b>${texto(m.nome)}</b>${valor(m) ? " " + texto(valor(m)) : ""}</span></div>`;

@@ -57,6 +57,36 @@ static void test_dez_de_cada_tipo() {
   TEST_ASSERT_EQUAL_UINT32(MAX_POR_TIPO, l.quantosDoTipo(TipoModulo::JoaoDeBarro));
 }
 
+static void test_numero_de_radio() {
+  TEST_ASSERT_EQUAL_UINT16(12345, numeroDeRadio(TipoModulo::JoaoDeBarro, "joaodebarro-12345", 0));
+  TEST_ASSERT_EQUAL_UINT16(7, numeroDeRadio(TipoModulo::JoaoDeBarro, "192.168.0.40", 7));
+  TEST_ASSERT_EQUAL_UINT16(0, numeroDeRadio(TipoModulo::JoaoDeBarro, "192.168.0.40", 0));  // endereço: não é o número
+  TEST_ASSERT_EQUAL_UINT16(0, numeroDeRadio(TipoModulo::JoaoDeBarro, "joaodebarro", 0));  // firmware antigo
+  TEST_ASSERT_EQUAL_UINT16(1, numeroDeRadio(TipoModulo::BemTeVi, "bemtevi", 0));
+  TEST_ASSERT_EQUAL_UINT16(1, numeroDeRadio(TipoModulo::SabiaLite, "sabialite", 0));
+  TEST_ASSERT_EQUAL_UINT16(0, numeroDeRadio(TipoModulo::Sabia, "sabia", 0));
+  TEST_ASSERT_EQUAL_UINT16(300, numeroDeRadio(TipoModulo::JoaoDeBarro, "radio-joaodebarro-300", 0));
+  TEST_ASSERT_TRUE(soDoRadio("radio-bemtevi-1"));
+  TEST_ASSERT_FALSE(soDoRadio("bemtevi"));
+}
+
+static void test_o_mesmo_modulo_no_wifi_e_no_radio() {
+  ListaRede l;
+  int r = -1, w = -1, outro = -1;
+  l.anotar("radio-joaodebarro-12", 0, 10, &r, TipoModulo::JoaoDeBarro);
+  TEST_ASSERT_EQUAL(-1, l.doRadio(TipoModulo::JoaoDeBarro, 12));  // o "radio-..." não conta como Wi-Fi
+  l.anotar("joaodebarro-13", 1, 10, &outro);
+  l.anotar("joaodebarro-12", 2, 10, &w);
+  TEST_ASSERT_EQUAL(w, l.doRadio(TipoModulo::JoaoDeBarro, 12));
+  TEST_ASSERT_EQUAL(-1, l.doRadio(TipoModulo::BemTeVi, 12));
+  int bt = -1;
+  l.anotar("192.168.0.41", 3, 10, &bt, TipoModulo::BemTeVi);
+  TEST_ASSERT_EQUAL(bt, l.doRadio(TipoModulo::BemTeVi, 1));
+  // o número publicado pelo módulo vale mais que o nome
+  l.definirRadio(outro, 99);
+  TEST_ASSERT_EQUAL(outro, l.doRadio(TipoModulo::JoaoDeBarro, 99));
+}
+
 static void test_renomear_esquecer_e_restaurar() {
   ListaRede l;
   l.anotar("bemtevi", 1, 10);
@@ -79,5 +109,7 @@ int main() {
   RUN_TEST(test_anota_atualiza_e_ignora);
   RUN_TEST(test_dez_de_cada_tipo);
   RUN_TEST(test_renomear_esquecer_e_restaurar);
+  RUN_TEST(test_numero_de_radio);
+  RUN_TEST(test_o_mesmo_modulo_no_wifi_e_no_radio);
   return UNITY_END();
 }

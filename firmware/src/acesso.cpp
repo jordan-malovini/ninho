@@ -54,7 +54,7 @@ void guardarSenha(size_t i, const char* senha) {
 
 // Uma requisição simples ao módulo. `cabecalho` = "Cookie" ou "X-Token" (vazio = nenhum).
 Resposta enviar(const IPAddress& ip, const char* metodo, const char* caminho, const String& corpo,
-                const char* cabecalho, const String& valor, String* cookieNovo = nullptr) {
+                const char* cabecalho, const String& valor, String* cookieNovo = nullptr, bool automatico = true) {
   Resposta r;
   HTTPClient http;
   http.setConnectTimeout(2000);
@@ -66,6 +66,7 @@ Resposta enviar(const IPAddress& ip, const char* metodo, const char* caminho, co
   static const char* coletar[] = {"Content-Type", "Set-Cookie"};
   http.collectHeaders(coletar, 2);
   if (cabecalho && cabecalho[0] && valor.length()) http.addHeader(cabecalho, valor);
+  if (automatico) http.addHeader("X-Ninho", "1");
   if (corpo.length()) http.addHeader("Content-Type", "application/json");
   r.codigo = corpo.length() ? http.sendRequest(metodo, corpo) : http.sendRequest(metodo);
   if (r.codigo > 0) {
@@ -129,7 +130,7 @@ void rotaPedir() {
     return comum::erro(400, "método inválido");
   String corpo;
   if (!doc["corpo"].isNull()) serializeJson(doc["corpo"], corpo);
-  const Resposta r = acessoPedir(i, metodo, caminho, corpo);
+  const Resposta r = acessoPedir(i, metodo, caminho, corpo, false);  // foi a pessoa que pediu
   if (r.codigo <= 0) return comum::erro(502, "o módulo não respondeu");
   // 401 aqui faria a página do Ninho sair da sessão: vira 403 com aviso de senha
   if (r.codigo == 401) {
@@ -334,7 +335,20 @@ void acessoEsquecer(size_t i) {
   credencial[i] = String();
 }
 
-Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const String& corpo) {
+bool acessoEntrarDeNovo(size_t i) {
+  IPAddress ip;
+  TipoModulo tipo;
+  return moduloAlvo(i, ip, tipo) && acessoTemSenha(i) && entrar(i, ip, tipo, senhaGuardada(i)) == 1;
+}
+
+void acessoSenhaTrocada(size_t i, const String& senha) {
+  if (i >= MAX_REDE || !acessoTemSenha(i)) return;
+  guardarSenha(i, senha.c_str());
+  Travado t;
+  credencial[i] = String();  // entra de novo com a nova
+}
+
+Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const String& corpo, bool automatico) {
   Resposta r;
   IPAddress ip;
   TipoModulo tipo;
@@ -354,13 +368,13 @@ Resposta acessoPedir(size_t i, const char* metodo, const char* caminho, const St
     Travado t;
     cred = credencial[i];
   }
-  r = enviar(ip, metodo, caminho, corpo, cab, cred);
+  r = enviar(ip, metodo, caminho, corpo, cab, cred, nullptr, automatico);
   if (r.codigo == 401 && guardada && entrar(i, ip, tipo, senhaGuardada(i)) == 1) {  // a sessão caiu: entra de novo
     {
       Travado t;
       cred = credencial[i];
     }
-    r = enviar(ip, metodo, caminho, corpo, cab, cred);
+    r = enviar(ip, metodo, caminho, corpo, cab, cred, nullptr, automatico);
   }
   return r;
 }
@@ -416,10 +430,11 @@ bool climaDoWifi(ClimaRepasse& c) {
 }
 }  // namespace
 
-void acessoClimaDoRadio(const ClimaRepasse& c) {
+void acessoClimaDoRadio(const ClimaRepasse& c, uint32_t idadeS) {
   Travado t;
   climaRadio = c;
-  climaRadioMs = millis() == 0 ? 1 : millis();
+  climaRadioMs = millis() - idadeS * 1000UL;  // vale a hora da medida, não a de agora
+  if (!climaRadioMs) climaRadioMs = 1;
 }
 
 namespace {
@@ -432,7 +447,8 @@ void acessoSoloDoRadio(const String& lista) {
 }
 
 // A umidade de todos os João-de-Barro (Wi-Fi e rádio) para os Sabiá Lite: {acao:"soloNinho", sensores:[...]}.
-// Cada setor do Sabiá Lite escolhe o seu pelo nome (Ajustes > Setores > Sensor de solo).
+// Cada setor do Sabiá Lite escolhe o seu pelo nome (Ajustes > Setores > Sensor de solo). Um sensor por
+// nome, com a notícia mais nova; se a mais nova é de defeito (fio solto), ele fica de fora.
 static void repassarSolo() {
   JsonDocument d;
   d["acao"] = "soloNinho";
@@ -441,17 +457,19 @@ static void repassarSolo() {
   for (size_t i = 0; i < MAX_REDE; i++) {
     ModuloRede m;
     uint32_t vistoHa;
-    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::JoaoDeBarro || m.ip == 0) continue;
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::JoaoDeBarro || m.ip == 0 || vistoHa == UINT32_MAX) continue;
     const String bruto = moduloEstadoBruto(i);
     JsonDocument e;
     if (!bruto.length() || deserializeJson(e, bruto)) continue;
     JsonVariantConst l = e["leitura"];
-    if (l["umidade"].isNull()) continue;
+    const bool falha = !l["falha"].isNull();
+    if (!falha && l["umidade"].isNull()) continue;
     JsonObject s = sensores.add<JsonObject>();
-    s["nome"] = m.nome[0] ? m.nome : (e["nome"] | m.host);
-    s["umidade"] = l["umidade"].as<float>();
+    s["nome"] = nomeDoSensor(i);
+    if (falha) s["falha"] = true;
+    else s["umidade"] = l["umidade"].as<float>();
     const uint32_t tempo = l["tempo"] | 0UL;
-    s["idade_s"] = tempo && agora > tempo ? agora - tempo : 0;
+    s["idade_s"] = tempo > 1700000000UL && agora > tempo ? agora - tempo : vistoHa;  // sem hora: desde a resposta
     JsonVariantConst lim = e["limites"];
     if (!lim.isNull()) {
       s["encharcado"] = lim["encharcado"];
@@ -463,8 +481,27 @@ static void repassarSolo() {
     Travado t;
     JsonDocument r;
     if (!deserializeJson(r, soloRadio))
-      for (JsonVariantConst v : r.as<JsonArrayConst>()) sensores.add(v);
+      for (JsonVariantConst v : r.as<JsonArrayConst>()) {
+        const char* nome = v["nome"] | "";
+        JsonObject igual;
+        for (JsonObject s : sensores)
+          if (!strcmp(s["nome"] | "", nome)) igual = s;
+        if (!igual) {
+          sensores.add(v);
+        } else if ((v["idade_s"] | 0UL) < (igual["idade_s"] | 0UL)) {
+          igual["idade_s"] = v["idade_s"];
+          if (v["falha"] | false) {
+            igual["falha"] = true;
+          } else {
+            igual["umidade"] = v["umidade"];
+            if (!v["estado"].isNull()) igual["estado"] = v["estado"];
+            igual.remove("falha");
+          }
+        }
+      }
   }
+  for (size_t k = sensores.size(); k-- > 0;)
+    if (sensores[k]["falha"] | false) sensores.remove(k);
   if (!sensores.size()) return;
   String corpo;
   serializeJson(d, corpo);
@@ -499,7 +536,8 @@ static void pedirLeiturasAntesDaRega() {
   for (size_t i = 0; i < MAX_REDE && n < 8; i++) {
     ModuloRede m;
     uint32_t vistoHa;
-    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::SabiaLite) continue;
+    // Sem notícia há mais de 10 min, o "começa em X min" dele está parado no tempo: pediria leituras sem parar.
+    if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::SabiaLite || vistoHa > 600) continue;
     const String bruto = moduloEstadoBruto(i);
     JsonDocument filtro, e;
     filtro["sistema"]["soloPedidos"] = true;
@@ -508,8 +546,10 @@ static void pedirLeiturasAntesDaRega() {
       const char* nome = p["nome"] | "";
       const uint32_t emMin = p["em_min"] | 0UL;
       if (!nome[0] || emMin < 6 || n >= 8) continue;  // menos de 6 min: não dá tempo
+      const uint32_t quando = agora - vistoHa + emMin * 60UL - 5UL * 60UL;  // contado de quando o Lite disse
+      if (quando <= agora) continue;
       snprintf(novos[n].nome, sizeof(novos[n].nome), "%s", nome);
-      novos[n].em = agora + emMin * 60UL - 5UL * 60UL;
+      novos[n].em = quando;
       n++;
     }
   }
@@ -524,14 +564,13 @@ static void pedirLeiturasAntesDaRega() {
       if (!moduloCopia(i, m, vistoHa) || m.tipo != TipoModulo::JoaoDeBarro || m.ip == 0 || vistoHa > 600 || !acessoTemSenha(i)) continue;
       const String bruto = moduloEstadoBruto(i);
       JsonDocument filtro, e;
-      filtro["nome"] = true;
       filtro["proxima_extra"] = true;
       if (!bruto.length() || deserializeJson(e, bruto, DeserializationOption::Filter(filtro))) continue;
-      const char* nome = m.nome[0] ? m.nome : (e["nome"] | m.host);
-      if (strcmp(nome, novos[k].nome) != 0 || (e["proxima_extra"] | 0UL) == novos[k].em) continue;
+      const String nome = nomeDoSensor(i);
+      if (nome != novos[k].nome || (e["proxima_extra"] | 0UL) == novos[k].em) continue;
       String corpo = String("{\"em\":[") + novos[k].em + "]}";
       const Resposta r = acessoPedir(i, "POST", "/api/acordar", corpo);
-      Serial.printf("[ninho] leitura antes da rega -> %s: %d\n", nome, r.codigo);
+      Serial.printf("[ninho] leitura antes da rega -> %s: %d\n", nome.c_str(), r.codigo);
     }
   }
 }

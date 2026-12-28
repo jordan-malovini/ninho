@@ -166,7 +166,8 @@ dialog .acoes-dialogo .btn{flex:1}
   padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:calc(100vw - 32px)}
 
 /* Guias: com muitas guias (Ninho), as de baixo ficam mais estreitas */
-.navinferior.muitas a{font-size:12px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navinferior.muitas{gap:2px;padding-left:4px;padding-right:4px}
+.navinferior.muitas a{flex:1 1 auto;font-size:12px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Cartão de guia ainda em construção */
 .construcao{border:2px dashed var(--borda);background:transparent}
 /* Listas simples (setores, sensores, módulos) */
@@ -277,6 +278,29 @@ html.embutido .barra-salvar{position:sticky!important;left:0!important;bottom:0!
             <div class="campo"><label for="cSenhaWifi">Senha da rede própria</label><input type="password" id="cSenhaWifi" data-campo="senha_wifi" data-senha minlength="8" maxlength="63" autocomplete="new-password">
               <p class="ajuda">Mínimo de 8 caracteres. Em branco mantém a atual.</p></div>
             <label class="interruptor"><span><b>Manter a rede própria sempre ligada</b><span class="ajuda">Se desligado, ela só liga quando o Wi-Fi falha.</span></span><input type="checkbox" data-campo="ap_sempre"></label>
+          </div>
+        </details>
+
+        <details class="grupo">
+          <summary><span>Rádio LoRa<small>longo alcance, opcional</small></span></summary>
+          <div class="campos">
+            <p class="ajuda">O LoRa liga os módulos a quilômetros de distância, sem depender do Wi-Fi. Sem o módulo de rádio, o Bem-te-vi segue com o ESP-NOW e o Wi-Fi. Os pinos são os da placa (SX1262); mude só se ligou o rádio em outros pinos. Vale depois de reiniciar.</p>
+            <div class="status-lista"><div><span class="suave">Rádio</span><span id="loraSituacao">–</span></div></div>
+            <label class="interruptor"><span><b>Usar o rádio LoRa</b><span class="ajuda">Desligado, nem procura o rádio.</span></span><input type="checkbox" data-campo="lora_ligado"></label>
+            <div class="duas">
+              <div class="campo"><label for="cLoraSck">SCK</label><input type="number" id="cLoraSck" data-campo="lora_sck" min="-1" max="48" step="1"></div>
+              <div class="campo"><label for="cLoraMiso">MISO</label><input type="number" id="cLoraMiso" data-campo="lora_miso" min="-1" max="48" step="1"></div>
+            </div>
+            <div class="duas">
+              <div class="campo"><label for="cLoraMosi">MOSI</label><input type="number" id="cLoraMosi" data-campo="lora_mosi" min="-1" max="48" step="1"></div>
+              <div class="campo"><label for="cLoraCs">CS (NSS)</label><input type="number" id="cLoraCs" data-campo="lora_cs" min="-1" max="48" step="1"></div>
+            </div>
+            <div class="duas">
+              <div class="campo"><label for="cLoraDio1">DIO1</label><input type="number" id="cLoraDio1" data-campo="lora_dio1" min="-1" max="48" step="1"></div>
+              <div class="campo"><label for="cLoraBusy">BUSY</label><input type="number" id="cLoraBusy" data-campo="lora_busy" min="-1" max="48" step="1"></div>
+            </div>
+            <div class="campo"><label for="cLoraReset">RESET</label><input type="number" id="cLoraReset" data-campo="lora_reset" min="-1" max="48" step="1">
+              <p class="ajuda">-1 = não ligado.</p></div>
           </div>
         </details>
 
@@ -491,6 +515,9 @@ function mostrarEstadoBase(e) {
   definir("versao", e.versao || "–");
   if (e.nome) definir("local", e.nome + " · " + MODULO.subtitulo);
   const c = e.casa || {};
+  const lr = e.lora;  // rádio LoRa (Ajustes > Rádio LoRa), quando o módulo tem
+  definir("loraSituacao", !lr ? "–" : lr.ligado ? "funcionando" + (lr.recebidas ? " · " + lr.recebidas + " recebidas" : "") :
+    lr.nos_ajustes === false ? "desligado nos ajustes" : "não encontrado (segue sem LoRa)");
   definir("casaStatus", !c.nome ? "não configurado" : c.conectada ? "conectado (" + c.ip + ")" : "\"" + c.nome + "\": sem conexão");
   definir("enderecoCasa", c.conectada ? (c.endereco || "").replace("http://", "") + " · " + c.ip : "–");
   definir("apNome", e.ap_nome || "–");
@@ -1075,7 +1102,9 @@ function criarGraficos(id, defs, op = {}) {
       const temRaio = !!(c && c.raio_km != null);
       if (temRaio !== grafico.temRaio && !$("clima").classList.contains("oculto")) grafico.desenhar();
       grafico.temRaio = temRaio;
+      const velho = c && c.tempo > HORA_MINIMA && e.agora - c.tempo > 900;
       $("climaNumeros").innerHTML = !c ? `<div class="cartao construcao"><p class="suave">Sem estação meteorológica ligada.</p></div>` :
+        (velho ? `<p class="aviso" style="grid-column:1/-1">Sem notícia nova da estação: os números são de ${ha(e.agora - c.tempo)}.</p>` : "") +
         MEDIDAS.filter(([k]) => c[k] != null).map(([k, nome, f]) =>
           `<div class="cartao numero"><span class="suave pequeno">${nome}</span><div class="valor">${f(c[k], c)}</div></div>`).join("");
     },

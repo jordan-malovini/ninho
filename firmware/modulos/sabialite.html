@@ -220,6 +220,7 @@ dialog .acoes-dialogo .btn{flex:1}
       <!-- PAINEL -->
       <section id="painel" class="pagina" style="display:flex;flex-direction:column;gap:16px">
         <p id="avisoBateria" class="aviso oculto">O relógio (RTC) parou numa queda de energia: a bateria dele (CR2032) está fraca ou faltando. Troque e acerte a hora em Ajustes &gt; Data e hora.</p>
+        <p id="avisoPluviometro" class="aviso oculto">Você pausou por chuva, mas o Bem-te-vi não marcou nada nas últimas 24 h. Se choveu, confira o pluviômetro dele. <button class="chip" id="btnAvisoPluv" type="button">Entendi</button></p>
         <section id="destaque" class="destaque" aria-live="polite"></section>
         <section class="numeros" id="numeros"></section>
         <div style="display:flex;justify-content:space-between;align-items:baseline">
@@ -382,7 +383,7 @@ function configPadrao() {
     });
   }
   return {
-    lora_ligado: false, lora_sck: 12, lora_miso: 13, lora_mosi: 11, lora_cs: 14, lora_dio1: 3, lora_busy: 44, lora_reset: -1,
+    lora_ligado: false, lora_sck: 12, lora_miso: 13, lora_mosi: 11, lora_cs: 43, lora_dio1: 3, lora_busy: 14, lora_reset: -1,
     // Agenda: 3 programas, como nos controladores comerciais. No exemplo, o A
     // rega a aspersão de madrugada e o B rega o gotejo à noite.
     programas: [
@@ -393,16 +394,16 @@ function configPadrao() {
       { ativo: false, inicios: [null, null, null, null], modo: "semana", dias: [1, 1, 1, 1, 1, 1, 1], intervaloDias: 2, inicioIntervalo: null,
         minutos: [0, 0, 0, 0, 0, 0, 0, 0], ajustePct: 100 },
     ],
-    retomada: { ativa: true, esperaMin: 10, limiteMin: 120 },
+    retomada: { ativa: true, esperaMin: 10, limiteMin: 120, recuperar: true, recuperarMin: 180 },
     balancoHidrico: true, adiarPorChuva: true, chuvaAdiarMm: 5,
-    bomba: { usar: true, atrasoLigarS: 2, atrasoFecharS: 1, sobreposicaoS: 2, pausaEntreSetoresS: 3 },
+    bomba: { usar: true, atrasoLigarS: 2, atrasoFecharS: 1, sobreposicaoS: 2, pausaEntreSetoresS: 3, pausaMaxMin: 60 },
     setores,
-    estacao: { mmPorBasculada: 0.2, chuvaEfetivaMinMm: 2, capacidadeSoloMm: 40, latitude: null, longitude: null, ajusteTempC: 0, climaIntervaloMin: 10 },
+    estacao: { et0: "internet", mmPorBasculada: 0.2, chuvaEfetivaMinMm: 2, capacidadeSoloMm: 40, latitude: null, longitude: null, ajusteTempC: 0, climaIntervaloMin: 10 },
     previsao: { vento: { ativo: false, limiteMs: 4, usarRajada: false, esperaMaxMin: 120, esperaExtraMaxMin: 180 }, chuva: { ativo: false, mm: 5, horas: 12, probPct: 70 } },
     anemometro: { ativo: false, msPorHz: 0.667 },
     relogio: { ntp: true, fuso: "America/Sao_Paulo" },
     rede: { wifiNome: "", wifiSenha: "", apNome: "SABIA-LITE", apSenha: "", apSempre: false },
-    registro: { drive: false, driveUrl: "", envioHoras: 24, diasNoCartao: 7 },
+    registro: { drive: false, driveUrl: "", envioHoras: 24, diasNoCartao: 7, alertas: false },
     display: { luzSegundos: 60, travarComandos: false, girar: false, logoEmRepouso: true },
     seguranca: { sessaoMin: 30 },
   };
@@ -503,14 +504,15 @@ const demo = {
       sistema: { temEstacao: !location.search.includes("sem-estacao"), climaNinho: !location.search.includes("sem-estacao"),
         solo: [{ nome: "Café gotejo", umidade: 58.4, idade_min: 12, faixa: "ideal" }, { nome: "Café alto", umidade: 27.9, idade_min: 25, faixa: "critico" }],
         wifi: true, ip: "192.168.0.50", modoAp: false, cartaoSd: { ok: true, usoPct: 12 },
-        drive: { ativo: this.config.registro.drive, ultimoEnvio: "ontem, 23:00" }, rtc: true, ligadoHa: Math.round((Date.now() - this.t0) / 1000) + 86400 * 3 },
+        drive: { ativo: this.config.registro.drive, ultimoEnvio: "ontem, 23:00" }, alertas: { ativo: this.config.registro.alertas, sinalMin: 4, erro: null }, rtc: true, ligadoHa: Math.round((Date.now() - this.t0) / 1000) + 86400 * 3 },
       sessao: { logado: this.logado },
       atual: a ? { setor: a.setor, fase: a.fase, restanteS: a.restanteS, duracaoS: a.duracaoS, bomba: a.fase === "regando", origem: a.origem } : null,
       fila: this.fila.map(p => ({ ...p })),
       proximaRega: prox ? { programa: LETRAS[prox.programa], hora: prox.hora, quando: rotuloDia(prox.dias) } : null,
       pausaChuvaDias: this.pausaAte && this.pausaAte > agora ? Math.ceil((this.pausaAte - meiaNoite(agora)) / 86400000) : 0,
-      clima: { chuvaHojeMm: 4.2, chuvaMesMm: 86, tempC: 27.5, tempMaxC: 31.2, tempMinC: 21.4, umidadePct: 64, pressaoHpa: 1011.2, lux: 54321, et0HojeMm: 4.6, ventoMs: 2.8, rajadaMs: 5.1, ventoFonte: "previsao" },
+      clima: { chuvaHojeMm: 4.2, chuvaMesMm: 86, tempC: 27.5, tempMaxC: 31.2, tempMinC: 21.4, umidadePct: 64, pressaoHpa: 1011.2, lux: 54321, et0HojeMm: 4.6, et0Fonte: "internet", ventoMs: 2.8, rajadaMs: 5.1, ventoFonte: "previsao" },
       vento: { ativo: false, fase: "livre", esperando: false, restanteMin: 0, limiteMs: 4 },
+      avisoPluviometro: !!this.avisoPluv,
       setores: this.config.setores.map((s, i) => {
         const px = proximoInicio(this.config, agora, i, this.pausaAte);
         return {
@@ -553,6 +555,10 @@ const demo = {
       if (!this.atual) this.tick();
     } else if (c.acao === "chuva") {
       this.pausaAte = c.dias > 0 ? meiaNoite(new Date(), Math.min(14, c.dias)) : null;
+    } else if (c.acao === "dispensarAviso") {
+      this.avisoPluv = false;
+    } else if (c.acao === "testarAlerta" && !this.config.registro.alertas) {
+      throw new Error("Ligue o e-mail de alerta e salve antes");
     }
     return { ok: true };
   },
@@ -719,12 +725,14 @@ function abrirStatus() {
       : (s.cartaoSd.naFlash ? "sem cartão SD, gravando na memória interna" : "ok") + (s.cartaoSd.usoPct != null ? ` · ${s.cartaoSd.usoPct}% usado` : "")],
     ["Google Drive", !s.drive.ativo ? "desativado" : s.drive.erro ? `falhou: ${s.drive.erro}`
       : s.drive.ultimoEnvio ? `enviado até ${s.drive.ultimoEnvio.split("-").reverse().join("/")}` : "ligado, ainda sem envio"],
+    ["E-mail de alerta", !s.alertas?.ativo ? "desligado" : s.alertas.erro ? `falhou: ${s.alertas.erro}`
+      : s.alertas.sinalMin == null ? "ligado, esperando o primeiro sinal" : `ligado · último sinal há ${s.alertas.sinalMin} min`],
     ["Balanço hídrico", e.balancoAtivo ? "ajustando as regas" : estadoApp.config?.balancoHidrico ? "esperando um dia completo de temperatura e a latitude" : "desligado"],
     ["Relógio (RTC)", !s.rtc ? (s.horaInternet ? "sem resposta: usando a hora da internet (confira a ligação e reinicie)" : "sem resposta") : s.rtcSemBateria ? "parou numa queda de energia: troque a bateria (CR2032) e acerte a hora" : "ok"],
     ["Previsão do tempo", !s.previsao?.ativa ? "desligada (ou sem latitude e longitude)" : s.previsao.erro ? `falhou: ${s.previsao.erro}` : s.previsao.idadeMin == null ? "esperando a primeira consulta" : `atualizada há ${s.previsao.idadeMin} min`],
     ["Clima do Ninho", s.climaNinho ? "recebendo" : "sem dados: o clima vem do Ninho (Bem-te-vi)"],
     ["Ligado há", `${dias} d ${horas} h`],
-    ["Firmware", e.versao],
+    ["Firmware", s.firmwareConfirmaS == null ? e.versao : `${e.versao} · novo, em teste: confirma em ${minutos(s.firmwareConfirmaS)} min`],
   ];
   if (e.sessao?.senhaPadrao) linhas.push(["Senha da página", "ainda é a de fábrica: troque em Ajustes"]);
   $("#listaStatus").innerHTML = linhas.map(([a, b]) => `<div><span class="suave">${a}</span><span>${esc(b)}</span></div>`).join("");
@@ -760,6 +768,17 @@ function desenharDestaque() {
         </div></div>`;
       return;
     }
+    if (e.recuperacao) {
+      // O horário passou com a energia fora: a rega começa atrasada, depois da espera.
+      const x = e.recuperacao;
+      el.innerHTML = `<div class="info"><p class="suave pequeno">A energia voltou</p>
+        <p style="font-size:20px;font-weight:600;margin-top:2px">A rega das ${esc(x.hora)} começa ${x.faltaMin > 0 ? `em ${x.faltaMin} min` : "em instantes"}</p>
+        <div class="acoes" style="margin-top:10px">
+          <button class="btn${bloq}" data-acao="recuperar">Começar agora</button>
+          <button class="btn contorno${bloq}" data-acao="cancelarRecuperacao">Cancelar</button>
+        </div></div>`;
+      return;
+    }
     el.innerHTML = `<div class="info"><p class="suave pequeno">Nada regando</p>
       <p style="font-size:20px;font-weight:600;margin-top:2px">${p ? `Próxima: programa ${esc(p.programa)}, ${esc(p.quando)} às ${esc(p.hora)}` : "Nenhuma rega agendada"}</p>
       ${e.pausaChuvaDias ? `<p class="suave pequeno" style="margin-top:4px">Regas em pausa por chuva: ${e.pausaChuvaDias} ${e.pausaChuvaDias === 1 ? "dia" : "dias"}</p>` : ""}
@@ -781,7 +800,7 @@ function desenharDestaque() {
     : `<div class="fila"><span style="opacity:.8">Fila vazia</span></div>`;
   el.innerHTML = `
     <div class="info">
-      <p class="pequeno">${FASES[a.fase] || a.fase}${a.origem && a.origem !== "manual" && a.origem !== "fila" ? " · " + esc(a.origem) : ""}</p>
+      <p class="pequeno">${FASES[a.fase] || a.fase}${a.origem && a.origem !== "manual" && a.origem !== "fila" ? " · " + esc(a.origem) : ""}${a.paraEmS ? ` · para sozinha em ${minutos(a.paraEmS)} min` : ""}</p>
       <p style="font-size:20px;font-weight:600;margin:2px 0 8px">${esc(nomeSetor(a.setor))} · ${tipoSetor(a.setor)}</p>
       <div class="barra" role="progressbar" aria-valuenow="${feito}" aria-valuemin="0" aria-valuemax="100"><div style="width:${feito}%"></div></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap">
@@ -815,7 +834,7 @@ function desenharNumeros() {
     card("Chuva hoje", num(c.chuvaHojeMm), "mm") +
     card("Temperatura", num(c.tempC), "°C", `<p class="suave pequeno">máx ${num(c.tempMaxC, 0)}° · mín ${num(c.tempMinC, 0)}°${c.umidadePct != null ? ` · umidade ${num(c.umidadePct, 0)}%` : ""}${c.pressaoHpa != null ? ` · ${num(c.pressaoHpa, 0)} hPa` : ""}</p>`) +
     card("Chuva no mês", num(c.chuvaMesMm, 0), "mm") +
-    card("Evaporação hoje", num(c.et0HojeMm), "mm", `<p class="suave pequeno">ET0 estimada</p>`) +
+    card("Evaporação hoje", num(c.et0HojeMm), "mm", `<p class="suave pequeno">${c.et0Fonte === "internet" ? "ET0 da internet" : c.et0Fonte === "sensor" ? "ET0 pela estação" : "ET0 estimada"}</p>`) +
     (c.ventoMs != null ? card("Vento", num(c.ventoMs), "m/s", `<p class="suave pequeno">rajada ${num(c.rajadaMs)} m/s · ${c.ventoFonte === "ninho" ? "Ninho" : "previsão"}</p>`) : "");
 }
 
@@ -866,6 +885,7 @@ function desenharSetores() {
 function desenharPainel() {
   if (!estadoApp.estado || !estadoApp.config) return;
   $("#avisoBateria").classList.toggle("oculto", !estadoApp.estado.sistema?.rtcSemBateria);
+  $("#avisoPluviometro").classList.toggle("oculto", !estadoApp.estado.avisoPluviometro);
   desenharDestaque(); desenharNumeros(); desenharSetores();
 }
 
@@ -1128,6 +1148,25 @@ const campoDias = (cfg, rotulo = "Dias da semana") =>
 const grupo = (titulo, resumo, corpo, aberto = false) =>
   `<details class="grupo"${aberto ? " open" : ""}><summary><span>${titulo}<small>${resumo}</small></span></summary><div class="campos">${corpo}</div></details>`;
 
+// Taxa de aplicação (mm/h): litros por hora de cada emissor pela área que ele molha (1 L/m² = 1 mm).
+function taxaCalculada(bloco) {
+  const v = nome => Number($(`[data-calc="${nome}"]`, bloco).value);
+  const vazao = v("vazao"), area = v("entre") * v("linhas");
+  return vazao > 0 && area > 0 ? Math.round(vazao / area * 10) / 10 : null;
+}
+function mostrarTaxa(bloco) {
+  const t = taxaCalculada(bloco);
+  $("[data-calc-resultado]", bloco).textContent = t == null ? "Preencha os três para calcular." : `Taxa: ${num(t)} mm/h`;
+}
+function usarTaxa(i, bloco) {
+  const t = taxaCalculada(bloco);
+  if (t == null) return toast("Preencha a vazão e as duas distâncias");
+  if (t < 0.1 || t > 100) return toast("Taxa fora da faixa (0,1 a 100 mm/h)");
+  definir(estadoApp.rascunho, `setores.${i}.taxaMmH`, t);
+  preencherAjustes(); marcarSujo();
+  toast(`Taxa em ${num(t)} mm/h. Toque em Salvar.`);
+}
+
 function htmlSetor(i) {
   const p = `setores.${i}`;
   return `<details class="subsetor" data-setor-det="${i + 1}"><summary><span><b data-nome-setor="${i}"></b> <span class="suave pequeno" data-resumo-setor="${i}"></span></span><span class="suave">›</span></summary>
@@ -1146,6 +1185,15 @@ function htmlSetor(i) {
     <p class="ajuda" style="margin-top:-8px">Nas regas da agenda, o setor só começa dentro da janela; fora dela, é pulado. Ligar na mão não respeita a janela. Na aspersão, prefira a madrugada. Início depois do fim atravessa a meia-noite (22:00 a 06:00).</p>
     <details class="subsetor"><summary><span>Balanço hídrico</span><span class="suave">›</span></summary><div class="campos">
       ${campoNumero(`${p}.taxaMmH`, "Taxa de aplicação", "mm/h", 'min="0.1" max="100" step="0.1"', "Medida no campo: método dos copos (aspersão) ou vazão dos gotejadores (gotejo).")}
+      <details class="subsetor calc-taxa"><summary><span>Calcular pela vazão</span><span class="suave">›</span></summary><div class="campos">
+        <div class="campo"><label>Vazão de cada aspersor ou gotejador</label><div class="unidade"><input type="number" data-calc="vazao" inputmode="decimal" min="0" step="any" placeholder="60"><span>L/h</span></div></div>
+        <div class="duas">
+          <div class="campo"><label>Entre eles</label><div class="unidade"><input type="number" data-calc="entre" inputmode="decimal" min="0" step="any" placeholder="3"><span>m</span></div></div>
+          <div class="campo"><label>Entre linhas</label><div class="unidade"><input type="number" data-calc="linhas" inputmode="decimal" min="0" step="any" placeholder="3"><span>m</span></div></div>
+        </div>
+        <p class="ajuda" data-calc-resultado>Preencha os três para calcular.</p>
+        <button type="button" class="chip" data-usar-taxa="${i}">Usar este valor</button>
+      </div></details>
       ${campoNumero(`${p}.eficienciaPct`, "Eficiência", "%", 'min="10" max="100" step="1"')}
       ${campoNumero(`${p}.kc`, "Coeficiente da cultura (Kc)", "", 'min="0.1" max="2" step="0.05"', "Cacau adulto: comece em 1,0.")}
       ${campoNumero(`${p}.deficitMinMm`, "Déficit mínimo para regar", "mm", 'min="0" max="100" step="0.5"')}
@@ -1184,20 +1232,26 @@ function htmlAjustes() {
         <p class="ajuda" id="textoPausa">Nenhum programa começa durante a pausa. Ela termina sozinha. Use 0 para cancelar.</p></div>`, true),
     grupo("Setores", "nomes e parâmetros", Array.from({ length: 8 }, (_, i) => htmlSetor(i)).join("")),
     grupo("Ajuste pelo clima", "balanço hídrico e chuva", `
-      ${campoInterruptor("balancoHidrico", "Ajustar o tempo pelo balanço hídrico", "Rega mais quando a evaporação está alta e menos quando há água no solo.")}
+      ${campoInterruptor("balancoHidrico", "Ajustar o tempo pelo balanço hídrico", "Encurta ou pula a rega quando o solo ainda tem água. Nunca passa do tempo do programa.")}
+      <div class="campo"><label>Evaporação (ET0) usada no balanço</label><select data-cfg="estacao.et0">
+        <option value="internet">Da internet (Open-Meteo)</option><option value="sensor">Da estação (temperatura do Bem-te-vi)</option></select>
+        <p class="ajuda">Pela internet precisa da latitude e da longitude em Clima e solo; no dia sem internet, vale a temperatura que o Bem-te-vi mandar. Sem Bem-te-vi, deixe na internet.</p></div>
       ${campoInterruptor("adiarPorChuva", "Adiar a rega depois de chuva")}
       ${campoNumero("chuvaAdiarMm", "Chuva que adia a rega", "mm em 24 h", 'min="0" max="100" step="0.5"')}
       <div class="campo"><button class="chip" id="btnSoloCheio" type="button">Solo cheio</button><p class="ajuda">Põe a água no solo de todos os setores em 100 % e a conta recomeça dali. Use na instalação ou depois de uma chuva que a estação não mediu.</p></div>`),
-    grupo("Queda de energia", "retomar a rega", `
+    grupo("Queda de energia", "retomar e recuperar a rega", `
       ${campoInterruptor("retomada.ativa", "Retomar a rega quando a energia voltar", "O controlador guarda o setor, o tempo que falta e a fila.")}
       ${campoNumero("retomada.esperaMin", "Esperar antes de retomar", "min", 'min="1" max="60" step="1"', "Tudo fica desligado nesse tempo, para a rede estabilizar e a bomba não ligar e desligar.")}
-      ${campoNumero("retomada.limiteMin", "Não retomar se a energia ficou fora por mais de", "min", 'min="10" max="720" step="10"', "Evita regar fora de hora por causa de uma queda antiga.")}`),
+      ${campoNumero("retomada.limiteMin", "Não retomar se a energia ficou fora por mais de", "min", 'min="10" max="720" step="10"', "Evita regar fora de hora por causa de uma queda antiga.")}
+      ${campoInterruptor("retomada.recuperar", "Fazer a rega que a queda impediu", "Se o horário passar com a energia fora, o programa começa quando ela voltar, depois da mesma espera.")}
+      ${campoNumero("retomada.recuperarMin", "Só se a energia voltar até quanto depois do horário", "min", 'min="10" max="720" step="10"', "180 min são 3 horas. Evita regar no calor do dia.")}`),
     grupo("Bomba e sequência", "tempos de segurança", `
       ${campoInterruptor("bomba.usar", "Usar bomba", "Desligue se a água vem por gravidade ou da rede.")}
       ${campoNumero("bomba.atrasoLigarS", "Bomba liga depois de a válvula abrir", "s", 'min="0" max="30" step="1"')}
       ${campoNumero("bomba.atrasoFecharS", "Válvula fecha depois de a bomba desligar", "s", 'min="0" max="30" step="1"')}
       ${campoNumero("bomba.sobreposicaoS", "Troca de setor: as duas válvulas abertas por", "s", 'min="0" max="30" step="1"', "A bomba fica ligada durante a troca.")}
-      ${campoNumero("bomba.pausaEntreSetoresS", "Pausa antes de religar a bomba", "s", 'min="0" max="120" step="1"')}`),
+      ${campoNumero("bomba.pausaEntreSetoresS", "Pausa antes de religar a bomba", "s", 'min="0" max="120" step="1"')}
+      ${campoNumero("bomba.pausaMaxMin", "Rega pausada para sozinha depois de", "min", 'min="5" max="240" step="5"', "Pausa esquecida deixa a válvula aberta e a fila presa. Passado esse tempo, ele para tudo e avisa por e-mail, se o alerta estiver ligado.")}`),
     grupo("Clima e solo", "local e saldo de água", `
       <p class="ajuda">O Sabiá Lite não tem estação meteorológica. Temperatura, umidade, pressão, chuva e vento chegam do Ninho, que recebe da estação Bem-te-vi.</p>
       ${campoNumero("estacao.chuvaEfetivaMinMm", "Chuva mínima que conta", "mm", 'min="0" max="20" step="0.5"', "Chuvas menores que isso não entram no saldo.")}
@@ -1238,14 +1292,16 @@ function htmlAjustes() {
       ${campoInterruptor("registro.drive", "Enviar ao Google Drive")}
       ${campoTexto("registro.driveUrl", "Endereço do Apps Script", "text", "", 'placeholder="https://script.google.com/macros/s/…/exec"')}
       ${campoNumero("registro.envioHoras", "Enviar a cada", "horas", 'min="0.1" max="168" step="0.1"', "0,1 hora são 6 minutos. Manda os dias já encerrados; com menos de 24 h, cada envio leva também o dia de hoje até a hora.")}
-      <div class="campo"><button class="chip" id="btnEnviarDrive" type="button">Enviar agora</button><p class="ajuda">Salve antes. Envia também o registro de hoje até o momento. O resultado aparece nos eventos.</p></div>`),
+      <div class="campo"><button class="chip" id="btnEnviarDrive" type="button">Enviar agora</button><p class="ajuda">Salve antes. Envia também o registro de hoje até o momento. O resultado aparece nos eventos.</p></div>
+      ${campoInterruptor("registro.alertas", "E-mail de alerta", "Avisa quando uma rega não acontece ou o controlador fica sem dar sinal. Usa o mesmo endereço do Apps Script; antes, autorize o e-mail no script (docs/drive.md).")}
+      <div class="campo"><button class="chip" id="btnTestarAlerta" type="button">Mandar e-mail de teste</button><p class="ajuda">Salve antes. O resultado aparece no seu e-mail e em "Tudo certo", no topo.</p></div>`),
     grupo("Display e encoder", "interface na caixa", `
       ${campoNumero("display.luzSegundos", "Tela apaga depois de", "s", 'min="0" max="600" step="5"', "0 deixa sempre acesa. O primeiro toque no botão só acende a tela. No ST7920, a luz de fundo fica acesa até ganhar um pino próprio.")}
       ${campoInterruptor("display.logoEmRepouso", "Em repouso, mostrar o logo e a hora", "Desligado, a tela fica em branco (com a luz de fundo acesa).")}
       ${campoInterruptor("display.girar", "Girar a imagem 180°", "Para a tela montada de cabeça para baixo na caixa.")}
       ${campoInterruptor("display.travarComandos", "Travar comandos no display", "O display só mostra informações; ligar e parar ficam só pela página.")}`),
     grupo("Rádio LoRa", "longo alcance, opcional", `
-      <p class="ajuda">Com o LoRa, o Sabiá Lite ouve o Bem-te-vi e os João-de-Barro e recebe as ordens do Ninho a quilômetros, sem Wi-Fi. Sem o rádio, tudo segue pelo Wi-Fi. Os pinos sugeridos dividem o barramento do display (SCK 12, MOSI 11). Vale depois de reiniciar.</p>
+      <p class="ajuda">Com o LoRa, o Sabiá Lite ouve o Bem-te-vi e os João-de-Barro e recebe as ordens do Ninho a quilômetros, sem Wi-Fi. Sem o rádio, tudo segue pelo Wi-Fi. Os pinos sugeridos dividem o barramento do display (SCK 12, MOSI 11) e estão em docs/hardware.md. Vale depois de reiniciar.</p>
       ${campoInterruptor("lora_ligado", "Usar o rádio LoRa", "Desligado, nem procura o rádio.")}
       <div class="duas">${campoNumero("lora_sck", "SCK", "", 'min="-1" max="48" step="1"')}${campoNumero("lora_miso", "MISO", "", 'min="-1" max="48" step="1"')}</div>
       <div class="duas">${campoNumero("lora_mosi", "MOSI", "", 'min="-1" max="48" step="1"')}${campoNumero("lora_cs", "CS (NSS)", "", 'min="-1" max="48" step="1"')}</div>
@@ -1293,6 +1349,12 @@ function preencherAjustes() {
     const v = obter(r, el.dataset.cfg);
     if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
   });
+  // Campos que só quem entrou vê (o controlador manda vazios e avisa).
+  [["registro.driveUrl", r.registro.driveUrlOculto, "https://script.google.com/macros/s/…/exec"], ["rede.wifiNome", r.rede.wifiNomeOculto, ""],
+   ["estacao.latitude", r.estacao.localOculto, "ex.: -14.7900"], ["estacao.longitude", r.estacao.localOculto, "ex.: -40.2700"]].forEach(([cfg, oculto, dica]) => {
+    const campo = $(`[data-cfg="${cfg}"]`, raiz);
+    if (campo) campo.placeholder = oculto ? "entre para ver" : dica;
+  });
   $$("[data-seg]", raiz).forEach(el => { const v = obter(r, el.dataset.seg); $$("button", el).forEach(b => b.classList.toggle("ativo", b.dataset.valor === v)); });
   $$("[data-dias]", raiz).forEach(el => { const v = obter(r, el.dataset.dias); $$("button", el).forEach(b => b.classList.toggle("ativo", !!v[b.dataset.i])); });
   r.setores.forEach((s, i) => {
@@ -1304,7 +1366,7 @@ function preencherAjustes() {
   if (e) $("#textoPausa").textContent = e.pausaChuvaDias
     ? `Regas em pausa por ${e.pausaChuvaDias} ${e.pausaChuvaDias === 1 ? "dia" : "dias"}. Use 0 para cancelar.`
     : "Nenhum programa começa durante a pausa. Ela termina sozinha. Use 0 para cancelar.";
-  if (e) $("#infoSistema").innerHTML = `<div><span class="suave">Firmware</span><span>${esc(e.versao)}</span></div><div><span class="suave">Endereço</span><span>${esc(e.sistema.ip)}</span></div>`;
+  if (e) $("#infoSistema").innerHTML = `<div><span class="suave">Firmware</span><span>${esc(e.versao)}${e.sistema.firmwareConfirmaS != null ? " · em teste" : ""}</span></div>${e.compilado ? `<div><span class="suave">Compilado em</span><span>${esc(e.compilado)}</span></div>` : ""}<div><span class="suave">Endereço</span><span>${esc(e.sistema.ip)}</span></div>`;
   const leitura = !estadoApp.logado;
   $("#avisoLeitura").classList.toggle("oculto", !leitura);
   $$("input,select,button:not(summary)", raiz).forEach(el => { if (!el.closest("summary")) el.disabled = leitura; });
@@ -1339,10 +1401,19 @@ function marcarSujo() {
   $("#barraSalvar").classList.toggle("oculto", !estadoApp.sujo);
 }
 
+// Liga cada rótulo ao campo dele (o leitor de tela fala o nome, e tocar no nome já seleciona o campo).
+function ligarRotulos(raiz) {
+  $$(".campo > label:not([for])", raiz).forEach((rotulo, i) => {
+    if (rotulo.querySelector("input,select,textarea")) return;
+    const campo = rotulo.parentElement.querySelector("input,select,textarea");
+    if (campo) rotulo.htmlFor = campo.id ||= `campo${i}`;
+  });
+}
+
 function desenharAjustes() {
   if (!estadoApp.config) return;
   const raiz = $("#formAjustes");
-  if (!raiz.dataset.pronto) { raiz.innerHTML = htmlAjustes(); raiz.dataset.pronto = "1"; ligarAjustes(raiz); }
+  if (!raiz.dataset.pronto) { raiz.innerHTML = htmlAjustes(); raiz.dataset.pronto = "1"; ligarRotulos(raiz); ligarAjustes(raiz); }
   if (!estadoApp.sujo) estadoApp.rascunho = structuredClone(estadoApp.config);
   preencherAjustes();
 }
@@ -1358,6 +1429,7 @@ function ligarAjustes(raiz) {
       if (el.dataset.cfg.endsWith(".nome") || el.dataset.cfg.endsWith(".duracaoMin")) preencherResumoSetores();
       if (el.dataset.cfg.startsWith("programas.") || el.dataset.cfg.endsWith(".nome")) resumirProgramas();
     }
+    if (el.dataset.calc) mostrarTaxa(el.closest(".calc-taxa"));
     marcarSujo();
   });
   raiz.addEventListener("change", ev => { if (ev.target.dataset.cfg?.endsWith(".ativo")) preencherAjustes(); });
@@ -1366,6 +1438,7 @@ function ligarAjustes(raiz) {
     const seg = b.closest("[data-seg]"), dias = b.closest("[data-dias]");
     if (seg) { definir(estadoApp.rascunho, seg.dataset.seg, b.dataset.valor); preencherAjustes(); marcarSujo(); }
     else if (dias) { const arr = obter(estadoApp.rascunho, dias.dataset.dias); arr[b.dataset.i] = arr[b.dataset.i] ? 0 : 1; preencherAjustes(); marcarSujo(); }
+    else if (b.dataset.usarTaxa !== undefined) usarTaxa(Number(b.dataset.usarTaxa), b.closest(".calc-taxa"));
     else if (b.id === "btnPausar") { const dias = Math.max(0, Math.min(14, Number($("#diasPausa").value) || 0)); enviar({ acao: "chuva", dias }, dias ? "Regas em pausa" : "Pausa cancelada").then(preencherSeAjustes); }
     else if (b.id === "btnAcertarHora") enviar({ acao: "acertarHora", hora: new Date().toLocaleString("sv").replace(" ", "T") }, "Hora acertada");
     else if (b.id === "btnExportar") exportarAjustes();
@@ -1377,7 +1450,7 @@ function ligarAjustes(raiz) {
     const f = ev.target.files[0]; ev.target.value = "";
     if (!f || !exigirLogin()) return;
     if (/completo/i.test(f.name)) { toast("Use o firmware.bin, não o completo"); return; }
-    confirmar("Atualizar o firmware?", `${f.name} (${Math.round(f.size / 1024)} KB). A rega em andamento para e o controlador reinicia no fim.`, "Atualizar", () => {
+    confirmar("Atualizar o firmware?", `${f.name} (${Math.round(f.size / 1024)} KB). A rega em andamento para e o controlador reinicia no fim. Se o novo der erro nos primeiros 5 min, o anterior volta sozinho.`, "Atualizar", () => {
       const texto = $("#textoFirmware"), dados = new FormData();
       dados.append("firmware", f, f.name);
       const x = new XMLHttpRequest();
@@ -1405,7 +1478,7 @@ function preencherResumoSetores() {
 
 function exportarAjustes() {
   const c = structuredClone(estadoApp.config);
-  c.rede.wifiSenha = ""; c.rede.apSenha = "";
+  c.rede.wifiSenha = ""; c.rede.apSenha = "";  // exportado sem entrar, os avisos de campo escondido vão junto: importar não apaga
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(c, null, 2)], { type: "application/json" }));
   a.download = `sabia-ajustes-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -1420,7 +1493,9 @@ function validarRascunho() {
   for (const [i, p] of r.programas.entries())
     for (const [st, s] of r.setores.entries())
       if ((p.minutos[st] || 0) > s.tempoMaxMin) return `Programa ${LETRAS[i]}: ${s.nome} passa do tempo máximo do setor (${s.tempoMaxMin} min).`;
-  if (r.registro.drive && !/^https:\/\//.test(r.registro.driveUrl)) return "Informe o endereço do Apps Script para usar o Drive.";
+  const temUrl = r.registro.driveUrlOculto || /^https:\/\//.test(r.registro.driveUrl);
+  if (r.registro.drive && !temUrl) return "Informe o endereço do Apps Script para usar o Drive.";
+  if (r.registro.alertas && !temUrl) return "Informe o endereço do Apps Script para usar o e-mail de alerta.";
   const ns = $("#novaSenha").value; if (ns && ns.length < 6) return "A nova senha precisa de 6 caracteres ou mais.";
   return null;
 }
@@ -1458,7 +1533,7 @@ async function atualizar() {
     estadoApp.estado = e; estadoApp.logado = !!e.sessao?.logado; estadoApp.ultimaAtualizacao = Date.now();
     if (estadoApp.rascunho) { opcoesSolo($("#formAjustes")); $$("[data-solo-setor]").forEach(el => { el.value = estadoApp.rascunho.setores[el.dataset.soloSetor].soloSensor || ""; }); }
     // A sessão só se sabe com a primeira resposta: redesenha os Ajustes se ela mudou (sem apagar o que está sendo editado).
-    if (logadoAntes !== estadoApp.logado && !estadoApp.sujo) preencherSeAjustes();
+    if (logadoAntes !== estadoApp.logado && !estadoApp.sujo) { if (estadoApp.logado) await recarregarConfig(); preencherSeAjustes(); }
     mostrarClima();
     if (estadoApp.pagina === "painel") desenharPainel();
   } catch { /* mantém os últimos dados; o topo mostra que estão velhos */ }
@@ -1476,6 +1551,8 @@ document.addEventListener("click", ev => {
   else if (b.dataset.tirar) { const n = Number(b.dataset.tirar); if (exigirLogin()) enviar({ acao: "parar", setor: n }, `${nomeSetor(n)} saiu da fila`); }
   else if (b.dataset.acao === "retomar") { if (exigirLogin()) enviar({ acao: "retomar" }, "Retomando a rega"); }
   else if (b.dataset.acao === "cancelarRetomada") { if (exigirLogin()) enviar({ acao: "cancelarRetomada" }, "Retomada cancelada"); }
+  else if (b.dataset.acao === "recuperar") { if (exigirLogin()) enviar({ acao: "recuperar" }, "Começando a rega"); }
+  else if (b.dataset.acao === "cancelarRecuperacao") { if (exigirLogin()) enviar({ acao: "cancelarRecuperacao" }, "Rega atrasada cancelada"); }
   else if (b.dataset.acao === "pular") { if (exigirLogin()) enviar({ acao: "pular" }, "Pulando setor"); }
   else if (b.dataset.acao === "pararTudo") { if (exigirLogin()) confirmar("Parar tudo?", "O setor atual fecha e a fila é esvaziada. A agenda continua valendo para as próximas regas.", "Parar tudo", () => enviar({ acao: "pararTudo" }, "Parando tudo")); }
   else if (b.dataset.configSetor) { location.hash = "ajustes"; setTimeout(() => { const g = $$("details.grupo")[1]; g.open = true; const d = $(`[data-setor-det="${b.dataset.configSetor}"]`); d.open = true; d.scrollIntoView({ block: "start" }); }, 50); }
@@ -1489,6 +1566,8 @@ document.addEventListener("click", ev => {
   else if (b.id === "btnSalvar") salvar();
   else if (b.id === "btnSoloCheio") { if (exigirLogin() && confirm("Pôr a água no solo de todos os setores em 100 %?")) enviar({ acao: "soloCheio" }, "Solo cheio: o balanço recomeçou."); }
   else if (b.id === "btnEnviarDrive") { if (exigirLogin()) enviar({ acao: "enviarDrive" }, "Envio pedido. Veja os eventos."); }
+  else if (b.id === "btnTestarAlerta") { if (exigirLogin()) enviar({ acao: "testarAlerta" }, "Teste pedido. Confira seu e-mail."); }
+  else if (b.id === "btnAvisoPluv") { if (exigirLogin()) enviar({ acao: "dispensarAviso" }); }
   else if (b.id === "btnDescartar") { estadoApp.sujo = false; estadoApp.rascunho = structuredClone(estadoApp.config); $("#novaSenha").value = ""; preencherAjustes(); $("#barraSalvar").classList.add("oculto"); }
   else if (b.dataset.passo) { const i = $("#dlgLigarMin"); i.value = Math.max(1, Math.min(Number(i.max) || 240, (Number(i.value) || 0) + Number(b.dataset.passo))); }
   else if (b.closest("#periodos")) { estadoApp.periodo = b.dataset.p; desenharHistorico(); }
@@ -1500,10 +1579,17 @@ window.addEventListener("beforeunload", ev => { if (estadoApp.sujo) { ev.prevent
 
 function preencherSeAjustes() { if (estadoApp.pagina === "ajustes") preencherAjustes(); }
 
+// Sem entrar, o controlador não manda o endereço do Drive, o nome do Wi-Fi nem o local: depois de entrar, pede os ajustes de novo.
+async function recarregarConfig() {
+  const c = estadoApp.config;
+  if (!(c?.registro?.driveUrlOculto || c?.rede?.wifiNomeOculto || c?.estacao?.localOculto) || estadoApp.sujo) return;
+  try { estadoApp.config = await api.config(); estadoApp.rascunho = structuredClone(estadoApp.config); } catch { /* fica o que já tinha */ }
+}
+
 async function entrar() {
   try {
     await api.entrar($("#senhaEntrar").value);
-    estadoApp.logado = true; $("#dlgEntrar").close(); toast("Entrou"); await atualizar(); preencherSeAjustes();
+    estadoApp.logado = true; $("#dlgEntrar").close(); toast("Entrou"); await recarregarConfig(); await atualizar(); preencherSeAjustes();
   } catch { $("#erroEntrar").classList.remove("oculto"); }
 }
 

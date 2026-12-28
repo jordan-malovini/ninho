@@ -29,6 +29,7 @@ constexpr size_t EVENTOS_MAX = 48000;          // bytes do arquivo da linha do t
 constexpr uint16_t ESPERA_DRIVE_MS = 45000;
 constexpr uint8_t DIAS_POR_ENVIO = 7;
 constexpr uint32_t FORA_DO_AR_S = 2 * 3600;    // só vira evento depois de 2 h sem resposta
+constexpr uint16_t SEM_BATERIA_mV = 2500;        // abaixo disso é o divisor não ligado, não a bateria
 const char* const ARQUIVO_EVENTOS = "/eventos.csv";
 
 SPIClass spiCartao(HSPI);
@@ -36,12 +37,13 @@ fs::FS* arquivos = &LittleFS;
 bool temArquivos = false, noCartao = false, falhaDeGravacao = false;
 const Central* radio = nullptr;
 uint32_t ultimoMinuto = UINT32_MAX, ultimoDiaLimpo = 0;
+uint32_t ultimaGravacao = UINT32_MAX;  // o intervalo (de 10 ou 30 min) já gravado
 char erroDrive[64] = "";
 
 // Estado anterior de cada módulo do Wi-Fi, para achar o que mudou (linha do tempo)
 int16_t setorAntes[MAX_REDE];
 char estadoAntes[MAX_REDE][12];
-bool foraAvisado[MAX_REDE], fracaAvisada[MAX_REDE], conhecido[MAX_REDE];
+bool foraAvisado[MAX_REDE], fracaAvisada[MAX_REDE], defeitoAvisado[MAX_REDE], conhecido[MAX_REDE];
 
 // ------------------------------------------------------------- datas
 
@@ -167,8 +169,8 @@ size_t valoresDoWifi(TipoModulo tipo, JsonDocument& e, Valor* v) {
   };
   switch (tipo) {
     case TipoModulo::JoaoDeBarro:
-      add("umidade", e["leitura"]["umidade"]);
-      add("bateria_mv", e["leitura"]["bateria_mV"]);
+      if (e["leitura"]["falha"].isNull()) add("umidade", e["leitura"]["umidade"]);  // fio solto não é leitura
+      if ((e["leitura"]["bateria_mV"] | 0) >= SEM_BATERIA_mV) add("bateria_mv", e["leitura"]["bateria_mV"]);
       break;
     case TipoModulo::BemTeVi: {
       JsonVariantConst c = e["clima"];
@@ -202,34 +204,49 @@ void gravarTudo(uint32_t agora) {
   caminhoDoDia(diaDe(agora), caminho);
   const uint16_t minuto = minutoDe(agora);
   Valor v[10];
+  bool gravado[MAX_REDE] = {};  // quem já entrou pelo Wi-Fi nesta vez
   for (size_t i = 0; i < MAX_REDE; i++) {
     ModuloRede m;
     uint32_t vistoHa;
-    if (!moduloCopia(i, m, vistoHa) || vistoHa > 3600) continue;  // dado velho não entra
+    if (!moduloCopia(i, m, vistoHa)) continue;
+    // Dado velho não entra. O João-de-Barro dorme entre as leituras; os outros ficam sempre ligados.
+    if (vistoHa > (m.tipo == TipoModulo::JoaoDeBarro ? 3600u : 600u)) continue;
     JsonDocument e;
     if (deserializeJson(e, moduloEstadoBruto(i))) continue;
     const size_t n = valoresDoWifi(m.tipo, e, v);
-    if (n && montarLinha(linha, sizeof(linha), minuto, m.host, v, n)) acrescentar(caminho, linha);
+    if (n && montarLinha(linha, sizeof(linha), minuto, m.host, v, n)) {
+      acrescentar(caminho, linha);
+      gravado[i] = true;
+    }
   }
   if (!radio) return;
   for (size_t i = 0; i < radio->quantos(); i++) {
     const Modulo& r = *radio->modulo(i);
-    if (!radio->noAr(r, agora, 3600)) continue;
-    char nome[24];
+    if (!radio->noAr(r, agora, r.tipo == comum::TipoMensagem::Rega ? 600 : 3600)) continue;
+    const int w = moduloDoRadioExistente(tipoDoRadio(r.tipo), r.id);
+    if (w >= 0 && gravado[w]) continue;  // o mesmo módulo já entrou pelo Wi-Fi
+    char nome[TAMANHO_HOST];
     size_t n = 0;
     switch (r.tipo) {
       case comum::TipoMensagem::Solo:
         snprintf(nome, sizeof(nome), "radio-solo-%u", r.id);
-        v[n++] = Valor{"umidade", r.solo.umidade1_x10 / 10.0f};
-        v[n++] = Valor{"bateria_mv", static_cast<float>(r.solo.bateria_mV)};
+        if (r.solo.umidade1_x10 != comum::SEM_VALOR && !(r.solo.avisos & 4)) v[n++] = Valor{"umidade", r.solo.umidade1_x10 / 10.0f};
+        if (r.solo.bateria_mV >= SEM_BATERIA_mV) v[n++] = Valor{"bateria_mv", static_cast<float>(r.solo.bateria_mV)};
         break;
-      case comum::TipoMensagem::Clima:
+      case comum::TipoMensagem::Clima: {
         snprintf(nome, sizeof(nome), "radio-clima-%u", r.id);
-        v[n++] = Valor{"temperatura", r.clima.temperatura_x10 / 10.0f};
-        v[n++] = Valor{"umidade", r.clima.umidade_x10 / 10.0f};
-        v[n++] = Valor{"pressao", r.clima.pressao_x10 / 10.0f};
-        v[n++] = Valor{"chuva", r.clima.chuva_x10 / 10.0f};
+        auto por = [&v, &n](const char* serie, uint16_t x10, bool tem) {
+          if (tem && x10 != comum::SEM_VALOR) v[n++] = Valor{serie, x10 / 10.0f};
+        };
+        if (r.temClima && r.clima.temperatura_x10 != comum::SEM_TEMPERATURA)
+          v[n++] = Valor{"temperatura", r.clima.temperatura_x10 / 10.0f};
+        por("umidade", r.clima.umidade_x10, r.temClima);
+        por("pressao", r.clima.pressao_x10, r.temClima);
+        por("chuva", r.clima.chuva_x10, r.temClima);
+        por("vento", r.vento.vento_x10, r.temVento);
+        por("rajada", r.vento.rajada_x10, r.temVento);
         break;
+      }
       case comum::TipoMensagem::Rega:
         snprintf(nome, sizeof(nome), "radio-rega-%u", r.id);
         v[n++] = Valor{"setor", static_cast<float>(r.rega.setor)};
@@ -237,7 +254,11 @@ void gravarTudo(uint32_t agora) {
       default:
         continue;
     }
-    if (montarLinha(linha, sizeof(linha), minuto, nome, v, n)) acrescentar(caminho, linha);
+    // Na lista, grava com o nome de lá (o do Wi-Fi, se for o mesmo módulo): um histórico só.
+    ModuloRede m;
+    uint32_t vistoHa;
+    if (w >= 0 && moduloCopia(w, m, vistoHa)) strlcpy(nome, m.host, sizeof(nome));
+    if (n && montarLinha(linha, sizeof(linha), minuto, nome, v, n)) acrescentar(caminho, linha);
   }
 }
 
@@ -257,7 +278,7 @@ void acharEventos() {
       conhecido[i] = true;
       setorAntes[i] = -1;
       estadoAntes[i][0] = 0;
-      foraAvisado[i] = fracaAvisada[i] = false;
+      foraAvisado[i] = fracaAvisada[i] = defeitoAvisado[i] = false;
     }
     if (vistoHa != UINT32_MAX && vistoHa > FORA_DO_AR_S && !foraAvisado[i]) {
       foraAvisado[i] = true;
@@ -290,7 +311,10 @@ void acharEventos() {
         fracaAvisada[i] = false;
       }
     } else if (m.tipo == TipoModulo::JoaoDeBarro) {
-      const char* estado = e["leitura"]["estado"] | "";
+      const bool defeito = !e["leitura"]["falha"].isNull();
+      if (defeito && !defeitoAvisado[i]) registrarEvento(m.host, (nome + ": sensor de umidade com defeito (confira o fio)").c_str());
+      defeitoAvisado[i] = defeito;
+      const char* estado = defeito ? "" : e["leitura"]["estado"] | "";
       if (estado[0] && estadoAntes[i][0] && strcmp(estado, estadoAntes[i]) != 0) {
         const char* bonito = estado;
         for (auto& par : ESTADOS)
@@ -300,7 +324,7 @@ void acharEventos() {
         registrarEvento(m.host, texto);
       }
       if (estado[0]) strlcpy(estadoAntes[i], estado, sizeof(estadoAntes[i]));
-      const bool fraca = !strcmp(e["leitura"]["bateria"] | "", "fraca");
+      const bool fraca = !strcmp(e["leitura"]["bateria"] | "", "fraca") && (e["leitura"]["bateria_mV"] | 4000) >= SEM_BATERIA_mV;
       if (fraca && !fracaAvisada[i]) registrarEvento(m.host, (nome + ": bateria fraca").c_str());
       fracaAvisada[i] = fraca;
     }
@@ -423,16 +447,22 @@ void tratarCsv() {
 
 // ------------------------------------------------------------- Drive (igual ao Sabiá e ao Bem-te-vi)
 
-bool lerDia(uint32_t dia, String& conteudo) {
+enum class LeituraDia { Ok, Pular, Depois };  // Depois = falhou agora (memória): tenta de novo
+
+LeituraDia lerDia(uint32_t dia, String& conteudo) {
   conteudo = "";
   char c[20];
   caminhoDoDia(dia, c);
   File f = arquivos->open(c, FILE_READ);
-  if (!f) return false;
+  if (!f) return LeituraDia::Depois;
   const size_t tamanho = f.size();
-  if (!tamanho || tamanho > TAMANHO_MAX_DIA || !conteudo.reserve(tamanho + 1)) {
+  if (!tamanho || tamanho > TAMANHO_MAX_DIA) {  // vazio ou grande demais: não vai nunca
     f.close();
-    return false;
+    return LeituraDia::Pular;
+  }
+  if (!conteudo.reserve(tamanho + 1)) {
+    f.close();
+    return LeituraDia::Depois;
   }
   char bloco[257];
   while (f.available()) {
@@ -441,8 +471,9 @@ bool lerDia(uint32_t dia, String& conteudo) {
     bloco[n] = 0;
     conteudo += bloco;
   }
+  const bool parou = f.available();  // a leitura falhou no meio
   f.close();
-  return conteudo.length() > 0;
+  return !parou && conteudo.length() ? LeituraDia::Ok : LeituraDia::Depois;
 }
 
 bool transmitir(uint32_t dia, const String& conteudo) {
@@ -553,7 +584,7 @@ void receberFoto() {
   if (!temArquivos) return;
   if (u.status == UPLOAD_FILE_START) {
     fotoGrande = false;
-    fotoRecebendo = arquivos->open(FOTO_TEMPORARIA, FILE_WRITE);
+    if (comum::autorizadoSemResponder()) fotoRecebendo = arquivos->open(FOTO_TEMPORARIA, FILE_WRITE);
   } else if (u.status == UPLOAD_FILE_WRITE && fotoRecebendo) {
     if (fotoRecebendo.size() + u.currentSize > fotoMaxima()) fotoGrande = true;
     else fotoRecebendo.write(u.buf, u.currentSize);
@@ -681,7 +712,10 @@ void registroTick() {
   if (minuto == ultimoMinuto) return;
   ultimoMinuto = minuto;
   acharEventos();
-  if (minutoDe(agora) % intervaloMin() == 0) gravarTudo(agora);
+  // Uma vez por intervalo (de 10 ou 30 min), mesmo que o programa esteja ocupado no minuto exato
+  const uint32_t vez = (diaDe(agora) * 1440 + minutoDe(agora)) / intervaloMin();
+  if (ultimaGravacao != UINT32_MAX && vez != ultimaGravacao) gravarTudo(agora);
+  ultimaGravacao = vez;
   const uint32_t hoje = diaDe(agora);
   if (hoje != ultimoDiaLimpo) {
     ultimoDiaLimpo = hoje;
@@ -763,14 +797,16 @@ void registroHistorico(const char* serie, uint32_t desde, uint32_t ate, JsonArra
   } else if (!strncmp(serie, "solo-", 5)) {
     modulo = String("radio-solo-") + (serie + 5);
     campo = "umidade";
-  } else if (ehSerieDeClima(serie)) {  // a primeira estação (Bem-te-vi, senão Sabiá)
+  } else if (ehSerieDeClima(serie)) {  // a primeira estação (Bem-te-vi no Wi-Fi, só no rádio, senão Sabiá)
     // temperatura_min: o Ninho grava a temperatura de tempos em tempos; a página tira a mínima dela.
     campo = strcmp(serie, "temperatura_min") ? serie : "temperatura";
-    for (int volta = 0; volta < 2 && !modulo.length(); volta++)
+    for (int volta = 0; volta < 3 && !modulo.length(); volta++)
       for (size_t i = 0; i < MAX_REDE && !modulo.length(); i++) {
         ModuloRede m;
         uint32_t v;
-        if (moduloCopia(i, m, v) && m.tipo == (volta ? TipoModulo::Sabia : TipoModulo::BemTeVi)) modulo = m.host;
+        if (!moduloCopia(i, m, v) || m.tipo != (volta == 2 ? TipoModulo::Sabia : TipoModulo::BemTeVi)) continue;
+        if (volta < 2 && soDoRadio(m.host) != (volta == 1)) continue;
+        modulo = m.host;
       }
     if (!modulo.length()) return;
   } else {
@@ -827,6 +863,8 @@ void registroRotas(WebServer& s) {
 }
 
 const char* registroEnviarNuvem() {
+  static uint32_t diaQueFalhou = 0, desistidoAte = 0;
+  static uint8_t falhasDoDia = 0;
   if (!temArquivos || !comum::horaValida()) return "sem hora certa ainda";
   if (!comum::config().nuvem_url[0]) return "falta o endereco do Apps Script";
   const uint32_t hoje = diaDe(comum::agora());
@@ -834,8 +872,20 @@ const char* registroEnviarNuvem() {
   uint8_t mandados = 0;
   String conteudo;
   for (uint32_t dia : diasGuardados()) {
-    if (dia <= enviado || dia + 60 < hoje || dia >= hoje || mandados >= DIAS_POR_ENVIO) continue;
-    if (!lerDia(dia, conteudo)) continue;
+    if (dia <= enviado || dia <= desistidoAte || dia + 60 < hoje || dia >= hoje || mandados >= DIAS_POR_ENVIO) continue;
+    const LeituraDia r = lerDia(dia, conteudo);
+    if (r == LeituraDia::Depois) {
+      if (dia != diaQueFalhou) {
+        diaQueFalhou = dia;
+        falhasDoDia = 0;
+      }
+      if (++falhasDoDia <= 5) return "nao deu para ler o registro agora";  // este dia vai na proxima vez
+      // Falha sempre: fica de lado até reiniciar, para não segurar os dias seguintes.
+      desistidoAte = dia;
+      registrarEvento("ninho", "um dia do registro nao pode ser lido e nao foi para o Drive");
+      continue;
+    }
+    if (r == LeituraDia::Pular) continue;
     if (!transmitir(dia, conteudo)) return erroDrive;
     mandados++;
     Preferences p;
@@ -844,7 +894,7 @@ const char* registroEnviarNuvem() {
     p.end();
   }
   // Hoje até agora, sem marcar como enviado (amanhã vai inteiro e o script troca as linhas)
-  if (mandados < DIAS_POR_ENVIO && lerDia(hoje, conteudo) && !transmitir(hoje, conteudo)) return erroDrive;
+  if (mandados < DIAS_POR_ENVIO && lerDia(hoje, conteudo) == LeituraDia::Ok && !transmitir(hoje, conteudo)) return erroDrive;
   return nullptr;
 }
 

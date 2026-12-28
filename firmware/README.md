@@ -11,7 +11,7 @@ PlatformIO (extensão do VS Code). Abra a pasta `firmware/` no VS Code.
 
 **Gravar sem compilar:** cada compilação na `main` publica em **Releases** ("Firmware mais recente") o
 `ninho-esp32s3-completo.bin` (gravar no endereço 0x0 pelo <https://espressif.github.io/esptool-js/>) e o
-`ninho-esp32s3-app.bin` (para atualizar pelo Wi-Fi em Ajustes > Sistema).
+`ninho-esp32s3-app.bin` (para atualizar pelo Wi-Fi em Ajustes > Sistema). O completo apaga os ajustes e o registro da memória da placa (o do cartão SD continua).
 
 **Primeira vez:** o módulo liga a rede própria **Ninho-Ninho** (senha `ninho1234`). Conecte o celular e abra
 `http://192.168.4.1`. Em Ajustes > Rede, informe o Wi-Fi da casa; depois a página abre em `http://ninho.local`.
@@ -30,4 +30,5 @@ Senha da página de fábrica: `ninho1234`.
 | `test/` | Testes (`test_comum` testa a parte comum) |
 | `include/pinos.h` | Pinos |
 
-**Placa:** ESP32-S3 (DevKitC-1 ou parecida). Ainda não testado na placa.
+**Placa:** ESP32-S3 N16R8 (16 MB; DevKitC-1 ou parecida). Placa gravada com a versão antiga (4 MB) continua
+recebendo atualização pelo Wi-Fi; para usar os 16 MB, grave o completo uma vez. Ainda não testado na placa.

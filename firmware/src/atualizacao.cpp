@@ -30,7 +30,7 @@ const Origem ORIGENS[] = {
 const char* const URL_NINHO = "https://github.com/jordan-malovini/ninho/releases/download/firmware-mais-recente/ninho-esp32s3-app.bin";
 constexpr int NINHO = -1;
 constexpr size_t MAX_ITENS = MAX_REDE + 1;
-constexpr size_t TAMANHO_MINIMO = 100000, TAMANHO_MAXIMO = 0x1E0000;  // um app de verdade, que cabe na partição
+constexpr size_t TAMANHO_MINIMO = 100000, TAMANHO_MAXIMO = 0x640000;  // um app de verdade; cada placa confere se cabe nela
 
 struct Item {
   int i = 0;
@@ -197,18 +197,26 @@ void atualizarNinho(Item& it) {
   }
   NetworkClient* fluxo = http.getStreamPtr();
   uint8_t bloco[2048];
-  int falta = tamanho;
+  int falta = tamanho, cheio = 0;
+  bool conferido = false;  // o começo do arquivo diz se ele serve nesta placa
   uint32_t parado = millis();
   while (falta > 0) {
-    const int n = fluxo->read(bloco, std::min<int>(sizeof(bloco), falta));
+    const int n = fluxo->read(bloco + cheio, std::min<int>(sizeof(bloco) - cheio, falta - cheio));
     if (n <= 0) {
       if (millis() - parado > 20000) break;
       delay(5);
       continue;
     }
     parado = millis();
-    if (Update.write(bloco, n) != static_cast<size_t>(n)) break;
-    falta -= n;
+    cheio += n;
+    if (!conferido) {
+      if (cheio < 4) continue;
+      if (!comum::imagemServeNestaPlaca(bloco)) break;
+      conferido = true;
+    }
+    if (Update.write(bloco, cheio) != static_cast<size_t>(cheio)) break;
+    falta -= cheio;
+    cheio = 0;
     marcar(it, "enviando", static_cast<uint8_t>((tamanho - falta) * 100LL / tamanho));
   }
   http.end();

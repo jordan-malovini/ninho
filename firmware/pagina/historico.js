@@ -1,7 +1,7 @@
 /* Guia HISTÓRICO do Ninho.
    O relatório do período fica em relatorio.js.
    GET /api/eventos?n=150    -> {eventos: [["AAAA-MM-DD HH:MM", modulo, texto], ...]} (o mais novo primeiro)
-   Conferência: GET <endereço do Apps Script>?conferir=1 (tools/drive/Codigo.gs), direto do navegador. */
+   Conferência: GET <endereço do Apps Script>?conferir=1 (comum/drive/Sitio.gs), direto do navegador. */
 (() => {
   let eventos = [], relatorioFeito = false;
   const SERIES = {
@@ -12,16 +12,8 @@
   };
 
   function nomeDoHost(host) {
-    const m = ((app.estado && app.estado.todos) || []).find(x => x.host === host);
-    if (m) return m.nome;
-    const r = /^radio-(\w+)-(\d+)$/.exec(host);
-    return r ? ({solo: "Sensor", clima: "Estação", rega: "Sabiá Lite"}[r[1]] || "Módulo") + " " + r[2] + " (rádio)" : host;
-  }
-  function tipoDoHost(host) {
-    const m = ((app.estado && app.estado.todos) || []).find(x => x.host === host);
-    if (m) return m.tipo;
-    const r = /^radio-(\w+)-/.exec(host);
-    return r ? TIPO_DO_RADIO[r[1]] : (Object.keys(TIPOS_MODULO).find(t => host.replace(/[-\d].*$/, "") === t) || "outro");
+    const m = moduloDoHost(host) || doHostAntigo(host);
+    return m ? m.nome : host;
   }
 
   function desenharEventos() {

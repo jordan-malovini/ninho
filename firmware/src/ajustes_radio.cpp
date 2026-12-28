@@ -1,10 +1,10 @@
 #include "ajustes_radio.h"
 
 #include <Arduino.h>
-#include <esp_now.h>
 
 #include "Ajustes.h"
 #include "Base.h"
+#include "RadioPerto.h"
 #include "Rede.h"
 #include "configs.h"
 #include "lora.h"
@@ -16,7 +16,6 @@ namespace {
 
 constexpr uint32_t REPETIR_MS = 1500;               // sem confirmação: manda o mesmo pedaço de novo
 constexpr uint32_t PEDIR_COPIA_A_CADA_MS = 10UL * 60 * 1000;
-const uint8_t TODOS[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 struct Conversa {
   uint16_t id = 0;               // ID do módulo no rádio
@@ -30,7 +29,7 @@ Conversa conversas[MAX_REDE];
 uint16_t numero = 0;
 
 void mandar(const uint8_t* m, size_t n) {
-  esp_now_send(TODOS, m, n);
+  comum::pertoEnviar(m, n);
   loraEnviar(m, n);
 }
 

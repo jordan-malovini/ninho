@@ -28,15 +28,16 @@
 
   // Tudo no formato do /api/estado do Sabiá, para desenhar igual. O rádio manda menos coisa.
   function doWifi(m) {
-    const x = m.e, cfg = setoresDoSabia[m.i] || [];
-    return {chave: "w" + m.i, nome: m.nome, wifi: true, atual: x.atual || null, fila: x.fila || [], proximaRega: x.proximaRega || null,
+    const x = m.wifi ? m.e : semRega(m.e), cfg = setoresDoSabia[m.i] || [];
+    return {chave: "w" + m.i, nome: m.nome, wifi: true, semNoticia: m.wifi ? null : m.wifi_ha, atual: x.atual || null, fila: x.fila || [], proximaRega: x.proximaRega || null,
       retomada: x.retomada || null, pausaChuvaDias: x.pausaChuvaDias || 0, adiandoPorChuva: !!x.adiandoPorChuva,
       setores: (x.setores || []).map((s, k) => ({n: k + 1, nome: (cfg[k] && cfg[k].nome) || "Setor " + (k + 1), tipo: cfg[k] && cfg[k].tipo,
         ativo: !(cfg[k] && cfg[k].ativo === false), duracaoMin: cfg[k] ? cfg[k].duracaoMin : 10, proxima: s.proxima, adiadoAte: s.adiadoAte}))};
   }
   function doRadio(r) {
     const ligado = r.setores.find(s => s.ligado);
-    return {chave: "r" + r.id, nome: "Sabiá Lite " + r.id + " (rádio)", wifi: false, pausaChuvaDias: r.pausa_chuva_dias || 0,
+    return {chave: "r" + r.id, nome: (r.nome || "Sabiá Lite " + r.id) + " (rádio)", wifi: false, semNoticia: r.recente ? null : r.idade_s,
+      pausaChuvaDias: r.pausa_chuva_dias || 0,
       atual: ligado ? {setor: ligado.n, fase: "regando", restanteS: ligado.restante_s, duracaoS: 0, bomba: r.bomba} : null,
       fila: (r.fila || []).map(n => ({setor: n})), proximaRega: null, retomada: null,
       setores: r.setores.map(s => ({n: s.n, nome: s.nome, ativo: true, duracaoMin: 10}))};
@@ -46,6 +47,9 @@
   const tipoSetor = (c, n) => ({aspersao: "Aspersão", gotejo: "Gotejo"})[(c.setores[n - 1] || {}).tipo] || "";
 
   function destaque(c) {
+    if (c.semNoticia != null) return `<section class="destaque parado"><div class="info"><p class="suave pequeno">Sem notícia deste controlador</p>
+      <p class="grande">Última ${ha(c.semNoticia)}</p>
+      <p class="suave pequeno" style="margin-top:4px">A rega de agora não aparece até ele responder de novo.</p></div></section>`;
     const a = c.atual;
     if (!a) {
       const r = c.retomada;
@@ -123,7 +127,7 @@
       if (caixa.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;  // a pessoa está digitando
       const doWifiLista = (e.todos || []).filter(m => (m.tipo === "sabia" || m.tipo === "sabialite") && m.e && m.e.setores);
       doWifiLista.forEach(lerNomes);
-      controladores = doWifiLista.map(doWifi);
+      controladores = doWifiLista.filter(m => !m.regaRadio).map(doWifi);
       if (e.regaRadio) controladores.push(doRadio(e.regaRadio));
       caixa.innerHTML = controladores.map(bloco).join("") || `<div class="cartao"><p class="suave">Nenhum controlador de rega ainda.</p></div>`;
     }

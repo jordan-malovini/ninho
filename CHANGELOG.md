@@ -2,6 +2,26 @@
 
 ## [0.2] - em desenvolvimento
 
+### Corrigido (24/12/2026): revisão do ecossistema
+- Um módulo que está no Wi-Fi e também no rádio aparece **uma vez só** (lista, cartões, mapa, gráficos e registro).
+  Dois João-de-Barro de fábrica não se misturam mais: cada um tem o número de rádio dele ("Sensor 1", "Sensor 2").
+- Dado velho não parece atual: controlador sem notícia não aparece "regando"; a estação diz há quanto tempo é o dado.
+- Sensor com defeito (fio solto) ou sem leitura não vira número (antes: umidade 6553%).
+- Registro e Drive: não grava dado velho nem valor inexistente; um dia que não deu para ler agora é tentado de novo.
+- Sabiá Lite: recebe um sensor por nome (a leitura mais nova) e não recebe sensor com defeito.
+- Senha trocada pelo Ninho: ele passa a usar a nova. Pedidos automáticos não seguram o Wi-Fi do João-de-Barro.
+- Placa N16R8 com os 16 MB (duas partições de 6 MB para o programa); a atualização recusa arquivo de placa menor.
+- Base comum 0.5.0: não trava ao ligar sem o módulo LoRa; a página não congela sem internet; atualização só com
+  senha e só do próprio módulo; hora aceita só de quem pode.
+- Drive: o script único (`comum/drive/Sitio.gs`) também manda e-mail de alerta (opcional; rode `instalarAlertas`).
+- Ajustes dos módulos: páginas novas embutidas; com a sessão vencida, o Ninho entra de novo para não guardar
+  uma cópia com campos escondidos.
+- Quem fala só pelo rádio não é mais procurado pelo Wi-Fi a cada volta.
+- O sensor que fala só pelo rádio manda ao Sabiá Lite a faixa calculada com os limites **dele**.
+- Wi-Fi sem economia de energia (para não perder as mensagens dos sensores); responde também à leitura repetida.
+- Sabiá Lite fora do ar não faz o Ninho pedir leituras sem parar; clima do rádio vale pela hora em que foi medido.
+- Um dia do registro que não puder ser lido não trava o envio dos outros ao Drive.
+
 ### Adicionado (13/12/2026): ajustes de cada módulo direto no Ninho
 - Ajustes › Configurar módulos abre a tela de Ajustes do módulo **da memória do Ninho**: as páginas de cada tipo de
   módulo vão embutidas no firmware (`firmware/modulos/`, `embutir_modulos.py`; para trazer as novas,

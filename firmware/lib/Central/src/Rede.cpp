@@ -1,6 +1,7 @@
 #include "Rede.h"
 
 #include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace ninho {
@@ -53,6 +54,19 @@ TipoModulo tipoDoRadio(comum::TipoMensagem t) {
     case comum::TipoMensagem::Rega: return TipoModulo::SabiaLite;
     default: return TipoModulo::Outro;
   }
+}
+
+bool soDoRadio(const char* host) { return host && strncmp(host, "radio-", 6) == 0; }
+
+uint16_t numeroDeRadio(TipoModulo tipo, const char* host, long publicado) {
+  if (publicado > 0 && publicado <= 0xFFFF) return static_cast<uint16_t>(publicado);
+  if (soDoRadio(host) || tipo == TipoModulo::JoaoDeBarro) {
+    const char* traco = host ? strrchr(host, '-') : nullptr;
+    if (!traco || !isdigit(static_cast<unsigned char>(traco[1]))) return 0;
+    const unsigned long n = strtoul(traco + 1, nullptr, 10);
+    return n <= 0xFFFF ? static_cast<uint16_t>(n) : 0;
+  }
+  return tipo == TipoModulo::BemTeVi || tipo == TipoModulo::SabiaLite ? 1 : 0;
 }
 
 static void copiar(char* destino, size_t tamanho, const char* origem) {
@@ -123,6 +137,19 @@ bool ListaRede::renomear(size_t i, const char* nome) {
   if (i >= MAX_REDE || !m_[i].usado) return false;
   copiar(m_[i].nome, TAMANHO_NOME, nome);
   return true;
+}
+
+void ListaRede::definirRadio(size_t i, long publicado) {
+  if (i < MAX_REDE && m_[i].usado && publicado > 0 && publicado <= 0xFFFF) m_[i].radio = static_cast<uint16_t>(publicado);
+}
+
+int ListaRede::doRadio(TipoModulo tipo, uint16_t id) const {
+  if (tipo == TipoModulo::Outro || !id) return -1;
+  for (size_t i = 0; i < MAX_REDE; i++) {
+    const ModuloRede& m = m_[i];
+    if (m.usado && m.tipo == tipo && !soDoRadio(m.host) && numeroDeRadio(tipo, m.host, m.radio) == id) return static_cast<int>(i);
+  }
+  return -1;
 }
 
 bool ListaRede::esquecer(size_t i) {

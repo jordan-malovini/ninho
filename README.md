@@ -37,28 +37,18 @@ Hoje cada módulo fala sozinho com o Wi-Fi e com o Google Drive. Isso só funcio
 2. **Uma mensagem para todos:** o mesmo formato binário pequeno já proposto no João-de-Barro ([comunicação](https://github.com/jordan-malovini/joao-de-barro/blob/main/docs/comunicacao-sabia.md)), com um campo que diz o tipo do módulo.
 3. **Módulos que dormem** (João-de-Barro) falam de tempo em tempo. **Módulos na tomada** (Sabiá Lite, Bem-te-vi) ficam ligados o tempo todo, mandando estado e recebendo ordens.
 
-## Ideia inicial de hardware
+## Hardware
 
-| Peça | Observação |
-| --- | --- |
-| ESP32 com Wi-Fi (S3 ou C6) | O NINHO fica na tomada, então consumo não é problema |
-| Módulo LoRa 915 MHz (SX1262 ou SX1276) | Liga pelo SPI (SCK, MISO, MOSI, CS) mais 2 ou 3 pinos (RESET, DIO1/IRQ, BUSY). Frequência permitida no Brasil: 915 a 928 MHz |
-| Antena externa boa | É a peça que mais faz diferença no alcance. Antena alta, fora da parede, se der |
-| Fonte 5 V | Sem bateria no começo. Uma bateria pequena segura o NINHO numa queda de energia |
-| Caixa pequena | Pode ficar dentro de casa |
-
-Placas prontas com ESP32 + LoRa + antena (tipo Heltec ou LilyGO) reduzem a montagem a quase zero e combinam com a preferência de usar o mínimo de peças. **(a pesquisar)**
+ESP32-S3 N16R8 (16 MB), módulo LoRa SX1262 de 915 MHz com antena externa, RTC DS3231, cartão microSD e fonte 5 V: peças, pinos e ligações em [docs/hardware.md](docs/hardware.md).
 
 ## A decidir
 
-- Placa (pronta com LoRa ou ESP32 + módulo separado).
-- Protocolo: endereço de cada módulo, pareamento, confirmação de recebimento, criptografia simples.
 - Alcance real do LoRa na roça, com morro e café no caminho. Fazer teste de alcance antes de comprar tudo.
-- Se a página e os scripts do Drive do Sabiá e do João-de-Barro migram inteiros para cá.
+- Proteção das mensagens do rádio (hoje vão abertas) e as regras da Anatel para a largura de banda do LoRa: antes de ligar o LoRa de verdade.
 
 ## Estado
 
-Estrutura pronta e firmware inicial (11/12/2026), ainda não testado na placa: página com todas as guias (Painel, Solo, Clima, Rega), rede própria + Wi-Fi da casa e escuta dos módulos por ESP-NOW. Falta o LoRa. **As peças só serão compradas depois que o João-de-Barro estiver pronto.**
+Firmware pronto para o primeiro teste, ainda não testado na placa: página com todas as guias (Painel, Solo, Clima, Rega, Gráficos, Histórico e os Ajustes de cada módulo), rede própria + Wi-Fi da casa, ESP-NOW e LoRa. **As peças só serão compradas depois que o João-de-Barro estiver pronto.**
 
 ## Documentação e código
 
@@ -78,7 +68,7 @@ docs/      decisões e diário
 firmware/  código (src, lib, test) e página (pagina, data)
 hardware/  esquemas, placa e caixa
 tests/     roteiros de bancada e de campo
-tools/     ferramentas (atualizar_comum.py)
+tools/     ferramentas (base comum, páginas dos módulos, painel do Drive)
 assets/    logo e fotos
 ```
 

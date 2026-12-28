@@ -39,8 +39,8 @@ Recebida Central::receber(const uint8_t* msg, size_t tamanho, uint32_t agora) {
   m->recebidas++;
   switch (c.tipo) {
     case TipoMensagem::Solo: m->solo = comum::lerSolo(msg); break;
-    case TipoMensagem::Clima: m->clima = comum::lerClima(msg); break;
-    case TipoMensagem::Vento: m->vento = comum::lerVento(msg); break;
+    case TipoMensagem::Clima: m->clima = comum::lerClima(msg); m->temClima = true; break;
+    case TipoMensagem::Vento: m->vento = comum::lerVento(msg); m->temVento = true; break;
     case TipoMensagem::Rega: m->rega = comum::lerRega(msg); break;
     default: break;
   }
